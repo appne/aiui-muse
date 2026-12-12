@@ -1,0 +1,11 @@
+{
+  "pages": [
+    "pages/index/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "aiui-muse"
+  },
+  "permissions": [
+    "RECORD_AUDIO"
+  ]
+}

@@ -1,0 +1,480 @@
+<script def>
+{
+  "navigationBarTitleText": "Muse"
+}
+</script>
+
+<script setup>
+// aiui-muse: Muse chat viewer + voice sender for Rokid Glasses.
+// Talks to the muse-web service on the user's laptop (Tailscale), which
+// holds the Muse web session and speaks the private web protocol.
+// Screens: list -> history -> compose (voice) -> waiting.
+// Gestures: swipe up/down = move/scroll, tap (Enter) = open/voice/send,
+// BACK = back / reload-then-exit on the list screen. build muse-b1.
+const BASE = 'http://100.124.235.107:18766';
+const TOKEN = 'gchat-4c1d9a72';
+const ROWS = 12;
+const EVENTS = 30;
+
+export default {
+  data: {
+    build: 'muse-b1',
+    head: 'Muse muse-b1',
+    status: '起動中…',
+    hint: '',
+    svTop: 0,
+    R0: '', R0c: 'row gone',
+    R1: '', R1c: 'row gone',
+    R2: '', R2c: 'row gone',
+    R3: '', R3c: 'row gone',
+    R4: '', R4c: 'row gone',
+    R5: '', R5c: 'row gone',
+    R6: '', R6c: 'row gone',
+    R7: '', R7c: 'row gone',
+    R8: '', R8c: 'row gone',
+    R9: '', R9c: 'row gone',
+    R10: '', R10c: 'row gone',
+    R11: '', R11c: 'row gone',
+    E0: '', E0c: 'ev gone',
+    E1: '', E1c: 'ev gone',
+    E2: '', E2c: 'ev gone',
+    E3: '', E3c: 'ev gone',
+    E4: '', E4c: 'ev gone',
+    E5: '', E5c: 'ev gone',
+    E6: '', E6c: 'ev gone',
+    E7: '', E7c: 'ev gone',
+    E8: '', E8c: 'ev gone',
+    E9: '', E9c: 'ev gone',
+    E10: '', E10c: 'ev gone',
+    E11: '', E11c: 'ev gone',
+    E12: '', E12c: 'ev gone',
+    E13: '', E13c: 'ev gone',
+    E14: '', E14c: 'ev gone',
+    E15: '', E15c: 'ev gone',
+    E16: '', E16c: 'ev gone',
+    E17: '', E17c: 'ev gone',
+    E18: '', E18c: 'ev gone',
+    E19: '', E19c: 'ev gone',
+    E20: '', E20c: 'ev gone',
+    E21: '', E21c: 'ev gone',
+    E22: '', E22c: 'ev gone',
+    E23: '', E23c: 'ev gone',
+    E24: '', E24c: 'ev gone',
+    E25: '', E25c: 'ev gone',
+    E26: '', E26c: 'ev gone',
+    E27: '', E27c: 'ev gone',
+    E28: '', E28c: 'ev gone',
+    E29: '', E29c: 'ev gone',
+  },
+  _screen: 'list',
+  _chats: [],
+  _sel: 0,
+  _chat: null,
+  _events: [],
+  _lastSeq: 0,
+  _busy: false,
+  _lastBackAt: 0,
+  _rec: null,
+  _heard: '',
+  _pollTimer: null,
+
+  onLoad() {
+    this.loadChats();
+  },
+
+  req(path, method, body, ok, ng) {
+    wx.request({
+      url: BASE + path,
+      method: method,
+      header: { 'X-Talk-Token': TOKEN, 'Content-Type': 'application/json' },
+      data: body ? JSON.stringify(body) : undefined,
+      success: (res) => {
+        let d = null;
+        try { d = typeof res.data === 'string' ? JSON.parse(res.data) : res.data; } catch (e) { /* null */ }
+        if (res.statusCode === 200 && d && d.ok) ok(d);
+        else ng((d && d.error) || ('HTTP ' + res.statusCode));
+      },
+      fail: (e) => ng(String((e && e.errMsg) || e).slice(0, 40))
+    });
+  },
+
+  // ---------- list screen ----------
+  loadChats() {
+    this._screen = 'list';
+    this.setData({ head: 'Muse ' + this.data.build, status: 'チャット一覧を取得中…', hint: '', svTop: 0 });
+    this.req('/chats', 'GET', null, (d) => {
+      this._chats = d.chats || [];
+      if (this._sel >= this._chats.length) this._sel = Math.max(0, this._chats.length - 1);
+      this.renderList();
+    }, (err) => {
+      this.setData({ status: '接続NG: ' + err, hint: 'BACKで再試行（Wi-Fi OFF / Tailscale確認）' });
+      this.renderRows([]);
+    });
+  },
+  renderList() {
+    const rows = this._chats.slice(0, ROWS).map((c, i) => {
+      const mark = i === this._sel ? '> ' : '  ';
+      const unread = c.unread > 0 ? ' (' + c.unread + ')' : '';
+      return { text: mark + c.title + unread, cls: i === this._sel ? 'row sel' : 'row' };
+    });
+    this.renderRows(rows);
+    this.setData({
+      status: this._chats.length + '件',
+      hint: 'スワイプ選択 / タップで開く / BACK再読込'
+    });
+  },
+  renderRows(rows) {
+    const patch = {};
+    for (let i = 0; i < ROWS; i++) {
+      patch['R' + i] = rows[i] ? rows[i].text : '';
+      patch['R' + i + 'c'] = rows[i] ? rows[i].cls : 'row gone';
+    }
+    for (let i = 0; i < EVENTS; i++) {
+      patch['E' + i] = '';
+      patch['E' + i + 'c'] = 'ev gone';
+    }
+    this.setData(patch);
+  },
+
+  // ---------- history screen ----------
+  openChat(chat) {
+    this._chat = chat;
+    this._screen = 'history';
+    this.setData({ head: chat.title, status: '履歴を取得中…', hint: '' });
+    this.loadHistory(true);
+  },
+  loadHistory(scrollBottom, done) {
+    const chat = this._chat;
+    this.req('/history?chat=' + encodeURIComponent(chat.id) + '&limit=' + EVENTS, 'GET', null, (d) => {
+      if (this._chat !== chat) return;
+      this._events = d.events || [];
+      this._lastSeq = this._events.length ? this._events[this._events.length - 1].seq : 0;
+      this.renderHistory(scrollBottom);
+      if (done) done(true);
+    }, (err) => {
+      this.setData({ status: '履歴NG: ' + err, hint: 'BACKで一覧へ' });
+      if (done) done(false);
+    });
+  },
+  fmtTime(ms) {
+    if (!ms) return '--:--';
+    const d = new Date(ms);
+    const h = d.getHours();
+    const m = ('0' + d.getMinutes()).slice(-2);
+    return h + ':' + m;
+  },
+  renderHistory(scrollBottom) {
+    const patch = {};
+    let estH = 60;
+    for (let i = 0; i < ROWS; i++) {
+      patch['R' + i] = '';
+      patch['R' + i + 'c'] = 'row gone';
+    }
+    for (let i = 0; i < EVENTS; i++) {
+      const ev = this._events[i];
+      if (!ev) {
+        patch['E' + i] = '';
+        patch['E' + i + 'c'] = 'ev gone';
+        continue;
+      }
+      const who = ev.role === 'user' ? '自分' : (ev.role === 'assistant' ? 'Muse' : ev.role);
+      let text = String(ev.text || '');
+      if (text.length > 800) text = text.slice(0, 800) + '…';
+      const line = this.fmtTime(ev.at) + ' ' + who + ': ' + text;
+      patch['E' + i] = line;
+      patch['E' + i + 'c'] = ev.role === 'user' ? 'ev mine' : 'ev';
+      estH += (Math.ceil(line.length / 23) + 1) * 22 + 6;
+    }
+    if (scrollBottom) patch.svTop = Math.max(0, estH - 300);
+    this.setData(patch);
+    if (this._screen === 'history') {
+      this.setData({ status: this._events.length + '件表示', hint: 'スワイプでスクロール / タップで音声入力 / BACK一覧' });
+    }
+  },
+  scrollBy(dy) {
+    const next = Math.max(0, (this.data.svTop || 0) + dy);
+    this.setData({ svTop: next });
+  },
+
+  // ---------- voice compose ----------
+  listen() {
+    if (typeof SpeechRecognition === 'undefined') {
+      this.setData({ status: 'SpeechRecognition がありません' });
+      return;
+    }
+    let rec = null;
+    try { rec = new SpeechRecognition(); } catch (e) {
+      this.setData({ status: 'ASR生成NG: ' + String(e).slice(0, 30) });
+      return;
+    }
+    this._rec = rec;
+    this._heard = '';
+    this._screen = 'listening';
+    try { rec.lang = 'ja-JP'; } catch (e) { /* ignore */ }
+    try { rec.interimResults = true; } catch (e) { /* ignore */ }
+    try { rec.continuous = false; } catch (e) { /* ignore */ }
+    rec.onresult = (ev) => {
+      try {
+        let transcript = '';
+        let isFinal = false;
+        if (ev && typeof ev.transcript === 'string') {
+          transcript = ev.transcript;
+          isFinal = true;
+        } else if (ev && ev.results && ev.results.length) {
+          const last = ev.results[ev.results.length - 1];
+          const alt = last && last[0];
+          transcript = (alt && alt.transcript) || '';
+          isFinal = !!(last && last.isFinal);
+        }
+        if (isFinal && transcript) {
+          this._heard = transcript;
+          this._screen = 'compose';
+          this.setData({
+            status: '認識: ' + transcript,
+            hint: 'タップで送信 / BACKで取消'
+          });
+        } else if (transcript) {
+          this.setData({ status: '聞き取り中: ' + transcript.slice(0, 24) });
+        }
+      } catch (e) { /* ignore */ }
+    };
+    rec.onerror = (ev) => {
+      if (this._screen !== 'listening') return;
+      this._screen = 'history';
+      const msg = (ev && (ev.error || ev.errMsg)) || 'unknown';
+      this.setData({ status: 'ASRエラー: ' + String(msg).slice(0, 30), hint: 'タップで音声入力 / BACK一覧' });
+    };
+    rec.onend = () => {
+      if (this._screen === 'listening') {
+        this._screen = 'history';
+        this.setData({ status: '聞き取れませんでした', hint: 'タップで音声入力 / BACK一覧' });
+      }
+    };
+    this.setData({ status: '聞き取り中… 話してください', hint: 'BACKで取消' });
+    try { rec.start(); } catch (e) {
+      this._screen = 'history';
+      this.setData({ status: 'ASR開始NG: ' + String(e).slice(0, 30) });
+    }
+  },
+  cancelListen() {
+    try { if (this._rec) this._rec.stop(); } catch (e) { /* ignore */ }
+    this._screen = 'history';
+    this.setData({ status: '取消しました', hint: 'タップで音声入力 / BACK一覧' });
+  },
+  sendHeard() {
+    const text = this._heard;
+    if (!text) return;
+    this._screen = 'waiting';
+    this.setData({ status: '送信中…', hint: '' });
+    const beforeSeq = this._lastSeq;
+    this.req('/send', 'POST', { chat: this._chat.id, text: text }, () => {
+      this.setData({ status: '送信済み — 返信待ち…' });
+      this.pollReply(beforeSeq, 0);
+    }, (err) => {
+      this._screen = 'compose';
+      this.setData({ status: '送信NG: ' + err, hint: 'タップで再送 / BACKで取消' });
+    });
+  },
+  pollReply(beforeSeq, n) {
+    if (this._screen !== 'waiting') return;
+    if (n > 36) {
+      this._screen = 'history';
+      this.loadHistory(true);
+      this.setData({ status: '返信待ちタイムアウト（3分）' });
+      return;
+    }
+    this._pollTimer = setTimeout(() => {
+      this.loadHistory(false, (ok) => {
+        if (this._screen !== 'waiting') return;
+        const fresh = this._events.filter(ev => ev.seq > beforeSeq && ev.role === 'assistant');
+        if (ok && fresh.length) {
+          this._screen = 'history';
+          this.renderHistory(true);
+          const last = fresh[fresh.length - 1];
+          this.speak(String(last.text || ''));
+        } else {
+          this.setData({ status: '返信待ち… (' + ((n + 1) * 5) + '秒)' });
+          this.pollReply(beforeSeq, n + 1);
+        }
+      });
+    }, 5000);
+  },
+  speak(text) {
+    try {
+      if (typeof wx !== 'undefined' && wx.speech && typeof wx.speech.playTTS === 'function'
+          && text.length > 0 && text.length <= 120) {
+        wx.speech.playTTS(text);
+      }
+    } catch (e) { /* ignore */ }
+  },
+
+  // ---------- keys ----------
+  onKeyUp(event) {
+    const code = event.code || '';
+    const isBack = code === 'Backspace' || code === 'Escape' || code === 'BrowserBack'
+      || code === 'Back' || code === 'GoBack';
+    if (isBack) {
+      if (this._screen === 'listening') { event.preventDefault(); this.cancelListen(); return; }
+      if (this._screen === 'compose') {
+        event.preventDefault();
+        this._screen = 'history';
+        this.setData({ status: '取消しました', hint: 'タップで音声入力 / BACK一覧' });
+        return;
+      }
+      if (this._screen === 'waiting') {
+        event.preventDefault();
+        this._screen = 'history';
+        if (this._pollTimer) clearTimeout(this._pollTimer);
+        this.loadHistory(true);
+        return;
+      }
+      if (this._screen === 'history') {
+        event.preventDefault();
+        this.loadChats();
+        return;
+      }
+      // list: first BACK reloads, second within 3 s passes through (exit)
+      if (Date.now() - this._lastBackAt < 3000) return;
+      event.preventDefault();
+      this._lastBackAt = Date.now();
+      this.loadChats();
+      return;
+    }
+    if (code === 'ArrowDown' || code === 'ArrowUp') {
+      event.preventDefault();
+      const dir = code === 'ArrowDown' ? 1 : -1;
+      if (this._screen === 'list' && this._chats.length) {
+        this._sel = Math.min(this._chats.length - 1, Math.max(0, this._sel + dir));
+        this.renderList();
+      } else if (this._screen === 'history') {
+        this.scrollBy(dir * 280);
+      }
+      return;
+    }
+    if (code === 'Enter') {
+      event.preventDefault();
+      if (this._screen === 'list') {
+        const chat = this._chats[this._sel];
+        if (chat) this.openChat(chat);
+      } else if (this._screen === 'history') {
+        this.listen();
+      } else if (this._screen === 'compose') {
+        this.sendHeard();
+      }
+    }
+  }
+}
+</script>
+
+<page>
+  <view class="container">
+    <scroll-view class="sv" scroll-y="true" scroll-top="{{ svTop }}">
+    <text class="head">{{ head }}</text>
+    <text class="status">{{ status }}</text>
+    <text class="{{ R0c }}">{{ R0 }}</text>
+    <text class="{{ R1c }}">{{ R1 }}</text>
+    <text class="{{ R2c }}">{{ R2 }}</text>
+    <text class="{{ R3c }}">{{ R3 }}</text>
+    <text class="{{ R4c }}">{{ R4 }}</text>
+    <text class="{{ R5c }}">{{ R5 }}</text>
+    <text class="{{ R6c }}">{{ R6 }}</text>
+    <text class="{{ R7c }}">{{ R7 }}</text>
+    <text class="{{ R8c }}">{{ R8 }}</text>
+    <text class="{{ R9c }}">{{ R9 }}</text>
+    <text class="{{ R10c }}">{{ R10 }}</text>
+    <text class="{{ R11c }}">{{ R11 }}</text>
+    <text class="{{ E0c }}">{{ E0 }}</text>
+    <text class="{{ E1c }}">{{ E1 }}</text>
+    <text class="{{ E2c }}">{{ E2 }}</text>
+    <text class="{{ E3c }}">{{ E3 }}</text>
+    <text class="{{ E4c }}">{{ E4 }}</text>
+    <text class="{{ E5c }}">{{ E5 }}</text>
+    <text class="{{ E6c }}">{{ E6 }}</text>
+    <text class="{{ E7c }}">{{ E7 }}</text>
+    <text class="{{ E8c }}">{{ E8 }}</text>
+    <text class="{{ E9c }}">{{ E9 }}</text>
+    <text class="{{ E10c }}">{{ E10 }}</text>
+    <text class="{{ E11c }}">{{ E11 }}</text>
+    <text class="{{ E12c }}">{{ E12 }}</text>
+    <text class="{{ E13c }}">{{ E13 }}</text>
+    <text class="{{ E14c }}">{{ E14 }}</text>
+    <text class="{{ E15c }}">{{ E15 }}</text>
+    <text class="{{ E16c }}">{{ E16 }}</text>
+    <text class="{{ E17c }}">{{ E17 }}</text>
+    <text class="{{ E18c }}">{{ E18 }}</text>
+    <text class="{{ E19c }}">{{ E19 }}</text>
+    <text class="{{ E20c }}">{{ E20 }}</text>
+    <text class="{{ E21c }}">{{ E21 }}</text>
+    <text class="{{ E22c }}">{{ E22 }}</text>
+    <text class="{{ E23c }}">{{ E23 }}</text>
+    <text class="{{ E24c }}">{{ E24 }}</text>
+    <text class="{{ E25c }}">{{ E25 }}</text>
+    <text class="{{ E26c }}">{{ E26 }}</text>
+    <text class="{{ E27c }}">{{ E27 }}</text>
+    <text class="{{ E28c }}">{{ E28 }}</text>
+    <text class="{{ E29c }}">{{ E29 }}</text>
+    <text class="hint">{{ hint }}</text>
+    </scroll-view>
+  </view>
+</page>
+
+<style>
+.container {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 6px;
+}
+.sv {
+  width: 448px;
+  height: 338px;
+}
+.head {
+  color: #40FF5E;
+  font-size: 20px;
+  line-height: 24px;
+  width: 436px;
+}
+.status {
+  color: #40FF5E99;
+  font-size: 16px;
+  line-height: 20px;
+  width: 436px;
+  margin-bottom: 6px;
+}
+.row {
+  color: #40FF5E;
+  font-size: 20px;
+  line-height: 26px;
+  width: 436px;
+}
+.sel {
+  background-color: #40FF5E;
+  color: #000000;
+}
+.ev {
+  color: #40FF5E;
+  font-size: 18px;
+  line-height: 22px;
+  width: 436px;
+  margin-bottom: 6px;
+}
+.mine {
+  color: #B8FFC4;
+}
+.hint {
+  color: #40FF5E80;
+  font-size: 15px;
+  line-height: 19px;
+  width: 436px;
+  margin-top: 6px;
+}
+.gone {
+  height: 0px;
+  font-size: 0px;
+  line-height: 0px;
+  margin: 0px;
+  padding: 0px;
+}
+</style>

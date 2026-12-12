@@ -1,0 +1,426 @@
+#!/usr/bin/env python3
+"""Generate pages/index/index.ink for aiui-muse (literal row/event slots)."""
+import os
+
+ROWS = 12
+EVENTS = 30
+
+setup = r'''
+// aiui-muse: Muse chat viewer + voice sender for Rokid Glasses.
+// Talks to the muse-web service on the user's laptop (Tailscale), which
+// holds the Muse web session and speaks the private web protocol.
+// Screens: list -> history -> compose (voice) -> waiting.
+// Gestures: swipe up/down = move/scroll, tap (Enter) = open/voice/send,
+// BACK = back / reload-then-exit on the list screen. build muse-b1.
+const BASE = 'http://100.124.235.107:18766';
+const TOKEN = 'gchat-4c1d9a72';
+const ROWS = 12;
+const EVENTS = 30;
+
+export default {
+  data: {
+    build: 'muse-b1',
+    head: 'Muse muse-b1',
+    status: '起動中…',
+    hint: '',
+    svTop: 0,
+__DATA_SLOTS__
+  },
+  _screen: 'list',
+  _chats: [],
+  _sel: 0,
+  _chat: null,
+  _events: [],
+  _lastSeq: 0,
+  _busy: false,
+  _lastBackAt: 0,
+  _rec: null,
+  _heard: '',
+  _pollTimer: null,
+
+  onLoad() {
+    this.loadChats();
+  },
+
+  req(path, method, body, ok, ng) {
+    wx.request({
+      url: BASE + path,
+      method: method,
+      header: { 'X-Talk-Token': TOKEN, 'Content-Type': 'application/json' },
+      data: body ? JSON.stringify(body) : undefined,
+      success: (res) => {
+        let d = null;
+        try { d = typeof res.data === 'string' ? JSON.parse(res.data) : res.data; } catch (e) { /* null */ }
+        if (res.statusCode === 200 && d && d.ok) ok(d);
+        else ng((d && d.error) || ('HTTP ' + res.statusCode));
+      },
+      fail: (e) => ng(String((e && e.errMsg) || e).slice(0, 40))
+    });
+  },
+
+  // ---------- list screen ----------
+  loadChats() {
+    this._screen = 'list';
+    this.setData({ head: 'Muse ' + this.data.build, status: 'チャット一覧を取得中…', hint: '', svTop: 0 });
+    this.req('/chats', 'GET', null, (d) => {
+      this._chats = d.chats || [];
+      if (this._sel >= this._chats.length) this._sel = Math.max(0, this._chats.length - 1);
+      this.renderList();
+    }, (err) => {
+      this.setData({ status: '接続NG: ' + err, hint: 'BACKで再試行（Wi-Fi OFF / Tailscale確認）' });
+      this.renderRows([]);
+    });
+  },
+  renderList() {
+    const rows = this._chats.slice(0, ROWS).map((c, i) => {
+      const mark = i === this._sel ? '> ' : '  ';
+      const unread = c.unread > 0 ? ' (' + c.unread + ')' : '';
+      return { text: mark + c.title + unread, cls: i === this._sel ? 'row sel' : 'row' };
+    });
+    this.renderRows(rows);
+    this.setData({
+      status: this._chats.length + '件',
+      hint: 'スワイプ選択 / タップで開く / BACK再読込'
+    });
+  },
+  renderRows(rows) {
+    const patch = {};
+    for (let i = 0; i < ROWS; i++) {
+      patch['R' + i] = rows[i] ? rows[i].text : '';
+      patch['R' + i + 'c'] = rows[i] ? rows[i].cls : 'row gone';
+    }
+    for (let i = 0; i < EVENTS; i++) {
+      patch['E' + i] = '';
+      patch['E' + i + 'c'] = 'ev gone';
+    }
+    this.setData(patch);
+  },
+
+  // ---------- history screen ----------
+  openChat(chat) {
+    this._chat = chat;
+    this._screen = 'history';
+    this.setData({ head: chat.title, status: '履歴を取得中…', hint: '' });
+    this.loadHistory(true);
+  },
+  loadHistory(scrollBottom, done) {
+    const chat = this._chat;
+    this.req('/history?chat=' + encodeURIComponent(chat.id) + '&limit=' + EVENTS, 'GET', null, (d) => {
+      if (this._chat !== chat) return;
+      this._events = d.events || [];
+      this._lastSeq = this._events.length ? this._events[this._events.length - 1].seq : 0;
+      this.renderHistory(scrollBottom);
+      if (done) done(true);
+    }, (err) => {
+      this.setData({ status: '履歴NG: ' + err, hint: 'BACKで一覧へ' });
+      if (done) done(false);
+    });
+  },
+  fmtTime(ms) {
+    if (!ms) return '--:--';
+    const d = new Date(ms);
+    const h = d.getHours();
+    const m = ('0' + d.getMinutes()).slice(-2);
+    return h + ':' + m;
+  },
+  renderHistory(scrollBottom) {
+    const patch = {};
+    let estH = 60;
+    for (let i = 0; i < ROWS; i++) {
+      patch['R' + i] = '';
+      patch['R' + i + 'c'] = 'row gone';
+    }
+    for (let i = 0; i < EVENTS; i++) {
+      const ev = this._events[i];
+      if (!ev) {
+        patch['E' + i] = '';
+        patch['E' + i + 'c'] = 'ev gone';
+        continue;
+      }
+      const who = ev.role === 'user' ? '自分' : (ev.role === 'assistant' ? 'Muse' : ev.role);
+      let text = String(ev.text || '');
+      if (text.length > 800) text = text.slice(0, 800) + '…';
+      const line = this.fmtTime(ev.at) + ' ' + who + ': ' + text;
+      patch['E' + i] = line;
+      patch['E' + i + 'c'] = ev.role === 'user' ? 'ev mine' : 'ev';
+      estH += (Math.ceil(line.length / 23) + 1) * 22 + 6;
+    }
+    if (scrollBottom) patch.svTop = Math.max(0, estH - 300);
+    this.setData(patch);
+    if (this._screen === 'history') {
+      this.setData({ status: this._events.length + '件表示', hint: 'スワイプでスクロール / タップで音声入力 / BACK一覧' });
+    }
+  },
+  scrollBy(dy) {
+    const next = Math.max(0, (this.data.svTop || 0) + dy);
+    this.setData({ svTop: next });
+  },
+
+  // ---------- voice compose ----------
+  listen() {
+    if (typeof SpeechRecognition === 'undefined') {
+      this.setData({ status: 'SpeechRecognition がありません' });
+      return;
+    }
+    let rec = null;
+    try { rec = new SpeechRecognition(); } catch (e) {
+      this.setData({ status: 'ASR生成NG: ' + String(e).slice(0, 30) });
+      return;
+    }
+    this._rec = rec;
+    this._heard = '';
+    this._screen = 'listening';
+    try { rec.lang = 'ja-JP'; } catch (e) { /* ignore */ }
+    try { rec.interimResults = true; } catch (e) { /* ignore */ }
+    try { rec.continuous = false; } catch (e) { /* ignore */ }
+    rec.onresult = (ev) => {
+      try {
+        let transcript = '';
+        let isFinal = false;
+        if (ev && typeof ev.transcript === 'string') {
+          transcript = ev.transcript;
+          isFinal = true;
+        } else if (ev && ev.results && ev.results.length) {
+          const last = ev.results[ev.results.length - 1];
+          const alt = last && last[0];
+          transcript = (alt && alt.transcript) || '';
+          isFinal = !!(last && last.isFinal);
+        }
+        if (isFinal && transcript) {
+          this._heard = transcript;
+          this._screen = 'compose';
+          this.setData({
+            status: '認識: ' + transcript,
+            hint: 'タップで送信 / BACKで取消'
+          });
+        } else if (transcript) {
+          this.setData({ status: '聞き取り中: ' + transcript.slice(0, 24) });
+        }
+      } catch (e) { /* ignore */ }
+    };
+    rec.onerror = (ev) => {
+      if (this._screen !== 'listening') return;
+      this._screen = 'history';
+      const msg = (ev && (ev.error || ev.errMsg)) || 'unknown';
+      this.setData({ status: 'ASRエラー: ' + String(msg).slice(0, 30), hint: 'タップで音声入力 / BACK一覧' });
+    };
+    rec.onend = () => {
+      if (this._screen === 'listening') {
+        this._screen = 'history';
+        this.setData({ status: '聞き取れませんでした', hint: 'タップで音声入力 / BACK一覧' });
+      }
+    };
+    this.setData({ status: '聞き取り中… 話してください', hint: 'BACKで取消' });
+    try { rec.start(); } catch (e) {
+      this._screen = 'history';
+      this.setData({ status: 'ASR開始NG: ' + String(e).slice(0, 30) });
+    }
+  },
+  cancelListen() {
+    try { if (this._rec) this._rec.stop(); } catch (e) { /* ignore */ }
+    this._screen = 'history';
+    this.setData({ status: '取消しました', hint: 'タップで音声入力 / BACK一覧' });
+  },
+  sendHeard() {
+    const text = this._heard;
+    if (!text) return;
+    this._screen = 'waiting';
+    this.setData({ status: '送信中…', hint: '' });
+    const beforeSeq = this._lastSeq;
+    this.req('/send', 'POST', { chat: this._chat.id, text: text }, () => {
+      this.setData({ status: '送信済み — 返信待ち…' });
+      this.pollReply(beforeSeq, 0);
+    }, (err) => {
+      this._screen = 'compose';
+      this.setData({ status: '送信NG: ' + err, hint: 'タップで再送 / BACKで取消' });
+    });
+  },
+  pollReply(beforeSeq, n) {
+    if (this._screen !== 'waiting') return;
+    if (n > 36) {
+      this._screen = 'history';
+      this.loadHistory(true);
+      this.setData({ status: '返信待ちタイムアウト（3分）' });
+      return;
+    }
+    this._pollTimer = setTimeout(() => {
+      this.loadHistory(false, (ok) => {
+        if (this._screen !== 'waiting') return;
+        const fresh = this._events.filter(ev => ev.seq > beforeSeq && ev.role === 'assistant');
+        if (ok && fresh.length) {
+          this._screen = 'history';
+          this.renderHistory(true);
+          const last = fresh[fresh.length - 1];
+          this.speak(String(last.text || ''));
+        } else {
+          this.setData({ status: '返信待ち… (' + ((n + 1) * 5) + '秒)' });
+          this.pollReply(beforeSeq, n + 1);
+        }
+      });
+    }, 5000);
+  },
+  speak(text) {
+    try {
+      if (typeof wx !== 'undefined' && wx.speech && typeof wx.speech.playTTS === 'function'
+          && text.length > 0 && text.length <= 120) {
+        wx.speech.playTTS(text);
+      }
+    } catch (e) { /* ignore */ }
+  },
+
+  // ---------- keys ----------
+  onKeyUp(event) {
+    const code = event.code || '';
+    const isBack = code === 'Backspace' || code === 'Escape' || code === 'BrowserBack'
+      || code === 'Back' || code === 'GoBack';
+    if (isBack) {
+      if (this._screen === 'listening') { event.preventDefault(); this.cancelListen(); return; }
+      if (this._screen === 'compose') {
+        event.preventDefault();
+        this._screen = 'history';
+        this.setData({ status: '取消しました', hint: 'タップで音声入力 / BACK一覧' });
+        return;
+      }
+      if (this._screen === 'waiting') {
+        event.preventDefault();
+        this._screen = 'history';
+        if (this._pollTimer) clearTimeout(this._pollTimer);
+        this.loadHistory(true);
+        return;
+      }
+      if (this._screen === 'history') {
+        event.preventDefault();
+        this.loadChats();
+        return;
+      }
+      // list: first BACK reloads, second within 3 s passes through (exit)
+      if (Date.now() - this._lastBackAt < 3000) return;
+      event.preventDefault();
+      this._lastBackAt = Date.now();
+      this.loadChats();
+      return;
+    }
+    if (code === 'ArrowDown' || code === 'ArrowUp') {
+      event.preventDefault();
+      const dir = code === 'ArrowDown' ? 1 : -1;
+      if (this._screen === 'list' && this._chats.length) {
+        this._sel = Math.min(this._chats.length - 1, Math.max(0, this._sel + dir));
+        this.renderList();
+      } else if (this._screen === 'history') {
+        this.scrollBy(dir * 280);
+      }
+      return;
+    }
+    if (code === 'Enter') {
+      event.preventDefault();
+      if (this._screen === 'list') {
+        const chat = this._chats[this._sel];
+        if (chat) this.openChat(chat);
+      } else if (this._screen === 'history') {
+        this.listen();
+      } else if (this._screen === 'compose') {
+        this.sendHeard();
+      }
+    }
+  }
+}
+'''
+
+data_slots = []
+for i in range(ROWS):
+    data_slots.append(f"    R{i}: '', R{i}c: 'row gone',")
+for i in range(EVENTS):
+    data_slots.append(f"    E{i}: '', E{i}c: 'ev gone',")
+setup = setup.replace('__DATA_SLOTS__', '\n'.join(data_slots))
+
+template_rows = '\n'.join(
+    f'    <text class="{{{{ R{i}c }}}}">{{{{ R{i} }}}}</text>' for i in range(ROWS))
+template_events = '\n'.join(
+    f'    <text class="{{{{ E{i}c }}}}">{{{{ E{i} }}}}</text>' for i in range(EVENTS))
+
+ink = f'''<script def>
+{{
+  "navigationBarTitleText": "Muse"
+}}
+</script>
+
+<script setup>{setup}</script>
+
+<page>
+  <view class="container">
+    <scroll-view class="sv" scroll-y="true" scroll-top="{{{{ svTop }}}}">
+    <text class="head">{{{{ head }}}}</text>
+    <text class="status">{{{{ status }}}}</text>
+{template_rows}
+{template_events}
+    <text class="hint">{{{{ hint }}}}</text>
+    </scroll-view>
+  </view>
+</page>
+
+<style>
+.container {{
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 6px;
+}}
+.sv {{
+  width: 448px;
+  height: 338px;
+}}
+.head {{
+  color: #40FF5E;
+  font-size: 20px;
+  line-height: 24px;
+  width: 436px;
+}}
+.status {{
+  color: #40FF5E99;
+  font-size: 16px;
+  line-height: 20px;
+  width: 436px;
+  margin-bottom: 6px;
+}}
+.row {{
+  color: #40FF5E;
+  font-size: 20px;
+  line-height: 26px;
+  width: 436px;
+}}
+.sel {{
+  background-color: #40FF5E;
+  color: #000000;
+}}
+.ev {{
+  color: #40FF5E;
+  font-size: 18px;
+  line-height: 22px;
+  width: 436px;
+  margin-bottom: 6px;
+}}
+.mine {{
+  color: #B8FFC4;
+}}
+.hint {{
+  color: #40FF5E80;
+  font-size: 15px;
+  line-height: 19px;
+  width: 436px;
+  margin-top: 6px;
+}}
+.gone {{
+  height: 0px;
+  font-size: 0px;
+  line-height: 0px;
+  margin: 0px;
+  padding: 0px;
+}}
+</style>
+'''
+
+out = os.path.join(os.path.dirname(__file__), '..', 'pages', 'index', 'index.ink')
+with open(out, 'w') as f:
+    f.write(ink)
+print('wrote', out, len(ink), 'bytes')
