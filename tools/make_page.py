@@ -11,7 +11,7 @@ setup = r'''
 // holds the Muse web session and speaks the private web protocol.
 // Screens: list -> history -> compose (voice) -> waiting.
 // Gestures: swipe up/down = move/scroll, tap (Enter) = open/voice/send,
-// BACK = back / reload-then-exit on the list screen. build muse-b1.
+// BACK = back / reload-then-exit on the list screen. build muse-b2.
 const BASE = 'http://100.124.235.107:18766';
 const TOKEN = 'gchat-4c1d9a72';
 const ROWS = 12;
@@ -19,8 +19,8 @@ const EVENTS = 30;
 
 export default {
   data: {
-    build: 'muse-b1',
-    head: 'Muse muse-b1',
+    build: 'muse-b2',
+    head: 'Muse muse-b2',
     status: '起動中…',
     hint: '',
     svTop: 0,
@@ -133,6 +133,8 @@ __DATA_SLOTS__
     for (let i = 0; i < EVENTS; i++) {
       const ev = this._events[i];
       if (!ev) {
+        patch['M' + i] = '';
+        patch['M' + i + 'c'] = 'meta gone';
         patch['E' + i] = '';
         patch['E' + i + 'c'] = 'ev gone';
         continue;
@@ -140,10 +142,12 @@ __DATA_SLOTS__
       const who = ev.role === 'user' ? '自分' : (ev.role === 'assistant' ? 'Muse' : ev.role);
       let text = String(ev.text || '');
       if (text.length > 800) text = text.slice(0, 800) + '…';
-      const line = this.fmtTime(ev.at) + ' ' + who + ': ' + text;
-      patch['E' + i] = line;
-      patch['E' + i + 'c'] = ev.role === 'user' ? 'ev mine' : 'ev';
-      estH += (Math.ceil(line.length / 23) + 1) * 22 + 6;
+      const mine = ev.role === 'user';
+      patch['M' + i] = this.fmtTime(ev.at) + ' ' + who;
+      patch['M' + i + 'c'] = mine ? 'meta mine' : 'meta';
+      patch['E' + i] = text;
+      patch['E' + i + 'c'] = mine ? 'ev mine' : 'ev';
+      estH += 16 + Math.ceil(Math.max(text.length, 1) / 26) * 20 + 8;
     }
     if (scrollBottom) patch.svTop = Math.max(0, estH - 300);
     this.setData(patch);
@@ -330,12 +334,13 @@ data_slots = []
 for i in range(ROWS):
     data_slots.append(f"    R{i}: '', R{i}c: 'row gone',")
 for i in range(EVENTS):
-    data_slots.append(f"    E{i}: '', E{i}c: 'ev gone',")
+    data_slots.append(f"    M{i}: '', M{i}c: 'meta gone', E{i}: '', E{i}c: 'ev gone',")
 setup = setup.replace('__DATA_SLOTS__', '\n'.join(data_slots))
 
 template_rows = '\n'.join(
     f'    <text class="{{{{ R{i}c }}}}">{{{{ R{i} }}}}</text>' for i in range(ROWS))
 template_events = '\n'.join(
+    f'    <text class="{{{{ M{i}c }}}}">{{{{ M{i} }}}}</text>\n'
     f'    <text class="{{{{ E{i}c }}}}">{{{{ E{i} }}}}</text>' for i in range(EVENTS))
 
 ink = f'''<script def>
@@ -393,15 +398,22 @@ ink = f'''<script def>
   background-color: #40FF5E;
   color: #000000;
 }}
+.meta {{
+  color: #2E9E4F;
+  font-size: 13px;
+  line-height: 16px;
+  width: 436px;
+}}
 .ev {{
   color: #40FF5E;
-  font-size: 18px;
-  line-height: 22px;
+  font-size: 16px;
+  line-height: 20px;
   width: 436px;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }}
 .mine {{
   color: #B8FFC4;
+  background-color: #0D2E16;
 }}
 .hint {{
   color: #40FF5E80;
