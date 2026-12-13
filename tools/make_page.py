@@ -11,7 +11,7 @@ setup = r'''
 // holds the Muse web session and speaks the private web protocol.
 // Screens: list -> history -> compose (voice) -> waiting.
 // Gestures: swipe up/down = move/scroll, tap (Enter) = open/voice/send,
-// BACK = back / reload-then-exit on the list screen. build muse-b4.
+// BACK = back / reload-then-exit on the list screen. build muse-b5.
 const BASE = 'http://100.124.235.107:18766';
 const TOKEN = 'gchat-4c1d9a72';
 const ROWS = 12;
@@ -19,8 +19,8 @@ const EVENTS = 30;
 
 export default {
   data: {
-    build: 'muse-b4',
-    head: 'Muse muse-b4',
+    build: 'muse-b5',
+    head: 'Muse muse-b5',
     status: '起動中…',
     hint: '',
     svTop: 0,
@@ -152,7 +152,13 @@ __DATA_SLOTS__
       patch['M' + i + 'c'] = mine ? 'meta mine' : 'meta';
       patch['E' + i] = text;
       patch['E' + i + 'c'] = mine ? 'ev mine' : 'ev';
-      estH += 16 + Math.ceil(Math.max(text.length, 1) / 26) * 20 + 8;
+      // Width-aware line estimate: full-width chars count 2 units,
+      // half-width 1; ~52 units fit the 436px / 16px line. The old
+      // chars/26 estimate overshot the real height by ~4 swipes, so
+      // the internal scroll position sat far below the visible bottom.
+      let units = 0;
+      for (let k = 0; k < text.length; k++) units += text.charCodeAt(k) > 0x2e7f ? 2 : 1;
+      estH += 16 + Math.max(1, Math.ceil(units / 52)) * 20 + 8;
     }
     this._svMax = Math.max(0, estH - 300);
     if (scrollBottom) patch.svTop = this._svMax;
