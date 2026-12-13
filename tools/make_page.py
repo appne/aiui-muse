@@ -11,7 +11,7 @@ setup = r'''
 // holds the Muse web session and speaks the private web protocol.
 // Screens: list -> history -> compose (voice) -> waiting.
 // Gestures: swipe up/down = move/scroll, tap (Enter) = open/voice/send,
-// BACK = back / reload-then-exit on the list screen. build muse-b2.
+// BACK = back / reload-then-exit on the list screen. build muse-b4.
 const BASE = 'http://100.124.235.107:18766';
 const TOKEN = 'gchat-4c1d9a72';
 const ROWS = 12;
@@ -19,8 +19,8 @@ const EVENTS = 30;
 
 export default {
   data: {
-    build: 'muse-b2',
-    head: 'Muse muse-b2',
+    build: 'muse-b4',
+    head: 'Muse muse-b4',
     status: '起動中…',
     hint: '',
     svTop: 0,
@@ -36,6 +36,9 @@ __DATA_SLOTS__
   _lastBackAt: 0,
   _rec: null,
   _heard: '',
+  _savedTop: 0,
+  _svTop: 0,
+  _svMax: 0,
   _pollTimer: null,
 
   onLoad() {
@@ -61,13 +64,13 @@ __DATA_SLOTS__
   // ---------- list screen ----------
   loadChats() {
     this._screen = 'list';
-    this.setData({ head: 'Muse ' + this.data.build, status: 'チャット一覧を取得中…', hint: '', svTop: 0 });
+    this.sd({ head: 'Muse ' + this.data.build, status: 'チャット一覧を取得中…', hint: '', svTop: 0 });
     this.req('/chats', 'GET', null, (d) => {
       this._chats = d.chats || [];
       if (this._sel >= this._chats.length) this._sel = Math.max(0, this._chats.length - 1);
       this.renderList();
     }, (err) => {
-      this.setData({ status: '接続NG: ' + err, hint: 'BACKで再試行（Wi-Fi OFF / Tailscale確認）' });
+      this.sd({ status: '接続NG: ' + err, hint: 'BACKで再試行（Wi-Fi OFF / Tailscale確認）' });
       this.renderRows([]);
     });
   },
@@ -78,7 +81,7 @@ __DATA_SLOTS__
       return { text: mark + c.title + unread, cls: i === this._sel ? 'row sel' : 'row' };
     });
     this.renderRows(rows);
-    this.setData({
+    this.sd({
       status: this._chats.length + '件',
       hint: 'スワイプ選択 / タップで開く / BACK再読込'
     });
@@ -90,17 +93,19 @@ __DATA_SLOTS__
       patch['R' + i + 'c'] = rows[i] ? rows[i].cls : 'row gone';
     }
     for (let i = 0; i < EVENTS; i++) {
+      patch['M' + i] = '';
+      patch['M' + i + 'c'] = 'meta gone';
       patch['E' + i] = '';
       patch['E' + i + 'c'] = 'ev gone';
     }
-    this.setData(patch);
+    this.sd(patch);
   },
 
   // ---------- history screen ----------
   openChat(chat) {
     this._chat = chat;
     this._screen = 'history';
-    this.setData({ head: chat.title, status: '履歴を取得中…', hint: '' });
+    this.sd({ head: chat.title, status: '履歴を取得中…', hint: '' });
     this.loadHistory(true);
   },
   loadHistory(scrollBottom, done) {
@@ -112,7 +117,7 @@ __DATA_SLOTS__
       this.renderHistory(scrollBottom);
       if (done) done(true);
     }, (err) => {
-      this.setData({ status: '履歴NG: ' + err, hint: 'BACKで一覧へ' });
+      this.sd({ status: '履歴NG: ' + err, hint: 'BACKで一覧へ' });
       if (done) done(false);
     });
   },
@@ -149,30 +154,37 @@ __DATA_SLOTS__
       patch['E' + i + 'c'] = mine ? 'ev mine' : 'ev';
       estH += 16 + Math.ceil(Math.max(text.length, 1) / 26) * 20 + 8;
     }
-    if (scrollBottom) patch.svTop = Math.max(0, estH - 300);
-    this.setData(patch);
+    this._svMax = Math.max(0, estH - 300);
+    if (scrollBottom) patch.svTop = this._svMax;
+    this.sd(patch);
     if (this._screen === 'history') {
-      this.setData({ status: this._events.length + '件表示', hint: 'スワイプでスクロール / タップで音声入力 / BACK一覧' });
+      this.sd({ status: this._events.length + '件表示', hint: 'スワイプでスクロール / タップで音声入力 / BACK一覧' });
     }
   },
+  sd(patch) {
+    if (patch && typeof patch.svTop === 'number') this._svTop = patch.svTop;
+    this.setData(patch);
+  },
   scrollBy(dy) {
-    const next = Math.max(0, (this.data.svTop || 0) + dy);
-    this.setData({ svTop: next });
+    const max = this._svMax || 0;
+    const next = Math.min(max, Math.max(0, this._svTop + dy));
+    this.sd({ svTop: next });
   },
 
   // ---------- voice compose ----------
   listen() {
     if (typeof SpeechRecognition === 'undefined') {
-      this.setData({ status: 'SpeechRecognition がありません' });
+      this.sd({ status: 'SpeechRecognition がありません' });
       return;
     }
     let rec = null;
     try { rec = new SpeechRecognition(); } catch (e) {
-      this.setData({ status: 'ASR生成NG: ' + String(e).slice(0, 30) });
+      this.sd({ status: 'ASR生成NG: ' + String(e).slice(0, 30) });
       return;
     }
     this._rec = rec;
     this._heard = '';
+    this._savedTop = this._svTop || 0;
     this._screen = 'listening';
     try { rec.lang = 'ja-JP'; } catch (e) { /* ignore */ }
     try { rec.interimResults = true; } catch (e) { /* ignore */ }
@@ -193,12 +205,13 @@ __DATA_SLOTS__
         if (isFinal && transcript) {
           this._heard = transcript;
           this._screen = 'compose';
-          this.setData({
-            status: '認識: ' + transcript,
-            hint: 'タップで送信 / BACKで取消'
+          this.sd({
+            status: '認識完了: ' + transcript,
+            hint: 'タップで送信 / BACKで取消',
+            svTop: 0
           });
         } else if (transcript) {
-          this.setData({ status: '聞き取り中: ' + transcript.slice(0, 24) });
+          this.sd({ status: '認識中: ' + transcript.slice(-24), svTop: 0 });
         }
       } catch (e) { /* ignore */ }
     };
@@ -206,37 +219,39 @@ __DATA_SLOTS__
       if (this._screen !== 'listening') return;
       this._screen = 'history';
       const msg = (ev && (ev.error || ev.errMsg)) || 'unknown';
-      this.setData({ status: 'ASRエラー: ' + String(msg).slice(0, 30), hint: 'タップで音声入力 / BACK一覧' });
+      this.sd({ status: 'ASRエラー: ' + String(msg).slice(0, 30), hint: 'タップで音声入力 / BACK一覧', svTop: this._savedTop });
     };
     rec.onend = () => {
       if (this._screen === 'listening') {
         this._screen = 'history';
-        this.setData({ status: '聞き取れませんでした', hint: 'タップで音声入力 / BACK一覧' });
+        this.sd({ status: '聞き取れませんでした', hint: 'タップで音声入力 / BACK一覧', svTop: this._savedTop });
       }
     };
-    this.setData({ status: '聞き取り中… 話してください', hint: 'BACKで取消' });
+    // status lives at the top of the scroll-view: jump there so the
+    // 認識中 / 認識完了 line is actually on screen while listening.
+    this.sd({ status: '認識中… 話してください', hint: 'BACKで取消', svTop: 0 });
     try { rec.start(); } catch (e) {
       this._screen = 'history';
-      this.setData({ status: 'ASR開始NG: ' + String(e).slice(0, 30) });
+      this.sd({ status: 'ASR開始NG: ' + String(e).slice(0, 30), svTop: this._savedTop });
     }
   },
   cancelListen() {
     try { if (this._rec) this._rec.stop(); } catch (e) { /* ignore */ }
     this._screen = 'history';
-    this.setData({ status: '取消しました', hint: 'タップで音声入力 / BACK一覧' });
+    this.sd({ status: '取消しました', hint: 'タップで音声入力 / BACK一覧', svTop: this._savedTop });
   },
   sendHeard() {
     const text = this._heard;
     if (!text) return;
     this._screen = 'waiting';
-    this.setData({ status: '送信中…', hint: '' });
+    this.sd({ status: '送信中…', hint: '' });
     const beforeSeq = this._lastSeq;
     this.req('/send', 'POST', { chat: this._chat.id, text: text }, () => {
-      this.setData({ status: '送信済み — 返信待ち…' });
+      this.sd({ status: '送信済み — 返信待ち…' });
       this.pollReply(beforeSeq, 0);
     }, (err) => {
       this._screen = 'compose';
-      this.setData({ status: '送信NG: ' + err, hint: 'タップで再送 / BACKで取消' });
+      this.sd({ status: '送信NG: ' + err, hint: 'タップで再送 / BACKで取消' });
     });
   },
   pollReply(beforeSeq, n) {
@@ -244,7 +259,7 @@ __DATA_SLOTS__
     if (n > 36) {
       this._screen = 'history';
       this.loadHistory(true);
-      this.setData({ status: '返信待ちタイムアウト（3分）' });
+      this.sd({ status: '返信待ちタイムアウト（3分）' });
       return;
     }
     this._pollTimer = setTimeout(() => {
@@ -257,7 +272,7 @@ __DATA_SLOTS__
           const last = fresh[fresh.length - 1];
           this.speak(String(last.text || ''));
         } else {
-          this.setData({ status: '返信待ち… (' + ((n + 1) * 5) + '秒)' });
+          this.sd({ status: '返信待ち… (' + ((n + 1) * 5) + '秒)' });
           this.pollReply(beforeSeq, n + 1);
         }
       });
@@ -282,7 +297,7 @@ __DATA_SLOTS__
       if (this._screen === 'compose') {
         event.preventDefault();
         this._screen = 'history';
-        this.setData({ status: '取消しました', hint: 'タップで音声入力 / BACK一覧' });
+        this.sd({ status: '取消しました', hint: 'タップで音声入力 / BACK一覧', svTop: this._savedTop });
         return;
       }
       if (this._screen === 'waiting') {
