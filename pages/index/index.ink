@@ -10,7 +10,7 @@
 // holds the Muse web session and speaks the private web protocol.
 // Screens: list -> history -> compose (voice) -> waiting.
 // Gestures: swipe up/down = move/scroll, tap (Enter) = open/voice/send,
-// BACK = back / reload-then-exit on the list screen. build muse-b5.
+// BACK = back / reload-then-exit on the list screen. build muse-b6.
 const BASE = 'http://100.124.235.107:18766';
 const TOKEN = 'gchat-4c1d9a72';
 const ROWS = 12;
@@ -18,11 +18,14 @@ const EVENTS = 30;
 
 export default {
   data: {
-    build: 'muse-b5',
-    head: 'Muse muse-b5',
+    build: 'muse-b6',
+    head: 'Muse muse-b6',
     status: '起動中…',
     hint: '',
     svTop: 0,
+    ovCls: 'ov gone3',
+    ovT1: '',
+    ovT2: '',
     R0: '', R0c: 'row gone',
     R1: '', R1c: 'row gone',
     R2: '', R2c: 'row gone',
@@ -218,6 +221,8 @@ export default {
   },
 
   // ---------- voice compose ----------
+  showOv(t1, t2) { this.sd({ ovCls: 'ov', ovT1: t1, ovT2: t2 }); },
+  hideOv() { this.sd({ ovCls: 'ov gone3', ovT1: '', ovT2: '' }); },
   listen() {
     if (typeof SpeechRecognition === 'undefined') {
       this.sd({ status: 'SpeechRecognition がありません' });
@@ -251,13 +256,9 @@ export default {
         if (isFinal && transcript) {
           this._heard = transcript;
           this._screen = 'compose';
-          this.sd({
-            status: '認識完了: ' + transcript,
-            hint: 'タップで送信 / BACKで取消',
-            svTop: 0
-          });
+          this.showOv('認識完了: ' + transcript, 'タップで送信 / BACKで取消');
         } else if (transcript) {
-          this.sd({ status: '認識中: ' + transcript.slice(-24), svTop: 0 });
+          this.showOv('認識中: ' + transcript.slice(-60), 'BACKで取消');
         }
       } catch (e) { /* ignore */ }
     };
@@ -265,31 +266,34 @@ export default {
       if (this._screen !== 'listening') return;
       this._screen = 'history';
       const msg = (ev && (ev.error || ev.errMsg)) || 'unknown';
-      this.sd({ status: 'ASRエラー: ' + String(msg).slice(0, 30), hint: 'タップで音声入力 / BACK一覧', svTop: this._savedTop });
+      this.hideOv();
+      this.sd({ status: 'ASRエラー: ' + String(msg).slice(0, 30), hint: 'タップで音声入力 / BACK一覧' });
     };
     rec.onend = () => {
       if (this._screen === 'listening') {
         this._screen = 'history';
-        this.sd({ status: '聞き取れませんでした', hint: 'タップで音声入力 / BACK一覧', svTop: this._savedTop });
+        this.hideOv();
+        this.sd({ status: '聞き取れませんでした', hint: 'タップで音声入力 / BACK一覧' });
       }
     };
-    // status lives at the top of the scroll-view: jump there so the
-    // 認識中 / 認識完了 line is actually on screen while listening.
-    this.sd({ status: '認識中… 話してください', hint: 'BACKで取消', svTop: 0 });
+    this.showOv('認識中… 話してください', 'BACKで取消');
     try { rec.start(); } catch (e) {
       this._screen = 'history';
-      this.sd({ status: 'ASR開始NG: ' + String(e).slice(0, 30), svTop: this._savedTop });
+      this.hideOv();
+      this.sd({ status: 'ASR開始NG: ' + String(e).slice(0, 30) });
     }
   },
   cancelListen() {
     try { if (this._rec) this._rec.stop(); } catch (e) { /* ignore */ }
     this._screen = 'history';
-    this.sd({ status: '取消しました', hint: 'タップで音声入力 / BACK一覧', svTop: this._savedTop });
+    this.hideOv();
+    this.sd({ status: '取消しました', hint: 'タップで音声入力 / BACK一覧' });
   },
   sendHeard() {
     const text = this._heard;
     if (!text) return;
     this._screen = 'waiting';
+    this.hideOv();
     this.sd({ status: '送信中…', hint: '' });
     const beforeSeq = this._lastSeq;
     this.req('/send', 'POST', { chat: this._chat.id, text: text }, () => {
@@ -297,7 +301,7 @@ export default {
       this.pollReply(beforeSeq, 0);
     }, (err) => {
       this._screen = 'compose';
-      this.sd({ status: '送信NG: ' + err, hint: 'タップで再送 / BACKで取消' });
+      this.showOv('送信NG: ' + err, 'タップで再送 / BACKで取消');
     });
   },
   pollReply(beforeSeq, n) {
@@ -343,7 +347,8 @@ export default {
       if (this._screen === 'compose') {
         event.preventDefault();
         this._screen = 'history';
-        this.sd({ status: '取消しました', hint: 'タップで音声入力 / BACK一覧', svTop: this._savedTop });
+        this.hideOv();
+        this.sd({ status: '取消しました', hint: 'タップで音声入力 / BACK一覧' });
         return;
       }
       if (this._screen === 'waiting') {
@@ -470,6 +475,10 @@ export default {
     <text class="{{ E29c }}">{{ E29 }}</text>
     <text class="hint">{{ hint }}</text>
     </scroll-view>
+    <view class="{{ ovCls }}">
+      <text class="ovT">{{ ovT1 }}</text>
+      <text class="ovH">{{ ovT2 }}</text>
+    </view>
   </view>
 </page>
 
@@ -531,6 +540,31 @@ export default {
   line-height: 19px;
   width: 436px;
   margin-top: 6px;
+}
+.ov {
+  position: fixed;
+  left: 24px;
+  top: 80px;
+  width: 400px;
+  background-color: #000000;
+  border: 2px solid #40FF5E;
+  padding: 12px;
+}
+.ovT {
+  color: #40FF5E;
+  font-size: 18px;
+  line-height: 24px;
+  width: 376px;
+}
+.ovH {
+  color: #40FF5E80;
+  font-size: 15px;
+  line-height: 19px;
+  width: 376px;
+  margin-top: 6px;
+}
+.gone3 {
+  display: none;
 }
 .gone {
   height: 0px;
