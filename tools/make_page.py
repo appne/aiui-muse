@@ -11,7 +11,7 @@ setup = r'''
 // holds the Muse web session and speaks the private web protocol.
 // Screens: list -> history -> compose (voice) -> waiting.
 // Gestures: swipe up/down = move/scroll, tap (Enter) = open/voice/send,
-// BACK = back / reload-then-exit on the list screen. build muse-b7.
+// BACK = back / reload-then-exit on the list screen. build muse-b8.
 const BASE = 'http://100.124.235.107:18766';
 const TOKEN = 'gchat-4c1d9a72';
 const ROWS = 12;
@@ -19,8 +19,8 @@ const EVENTS = 30;
 
 export default {
   data: {
-    build: 'muse-b7',
-    head: 'Muse muse-b7',
+    build: 'muse-b8',
+    head: 'Muse muse-b8',
     status: '起動中…',
     hint: '',
     svTop: 0,
@@ -43,8 +43,20 @@ __DATA_SLOTS__
   _svTop: 0,
   _svMax: 0,
   _pollTimer: null,
+  _ttsOn: true,
 
   onLoad() {
+    try {
+      if (typeof wx !== 'undefined' && wx.getStorage) {
+        wx.getStorage({
+          key: 'muse_tts',
+          success: (res) => {
+            this._ttsOn = !(res && res.data === 'off');
+            if (this._screen === 'list') this.renderList();
+          }
+        });
+      }
+    } catch (e) { /* ignore */ }
     this.loadChats();
   },
 
@@ -78,10 +90,15 @@ __DATA_SLOTS__
     });
   },
   renderList() {
-    const rows = this._chats.slice(0, ROWS).map((c, i) => {
+    const rows = this._chats.slice(0, ROWS - 1).map((c, i) => {
       const mark = i === this._sel ? '> ' : '  ';
       const unread = c.unread > 0 ? ' (' + c.unread + ')' : '';
       return { text: mark + c.title + unread, cls: i === this._sel ? 'row sel' : 'row' };
+    });
+    const ti = Math.min(this._chats.length, ROWS - 1);
+    rows.push({
+      text: (ti === this._sel ? '> ' : '  ') + '返信読み上げ: ' + (this._ttsOn ? 'ON' : 'OFF'),
+      cls: ti === this._sel ? 'row sel' : 'row'
     });
     this.renderRows(rows);
     this.sd({
@@ -289,6 +306,7 @@ __DATA_SLOTS__
     }, 5000);
   },
   speak(text) {
+    if (!this._ttsOn) return;
     try {
       if (typeof wx !== 'undefined' && wx.speech && typeof wx.speech.playTTS === 'function'
           && text.length > 0 && text.length <= 120) {
@@ -334,7 +352,7 @@ __DATA_SLOTS__
       event.preventDefault();
       const dir = code === 'ArrowDown' ? 1 : -1;
       if (this._screen === 'list' && this._chats.length) {
-        this._sel = Math.min(this._chats.length - 1, Math.max(0, this._sel + dir));
+        this._sel = Math.min(Math.min(this._chats.length, ROWS - 1), Math.max(0, this._sel + dir));
         this.renderList();
       } else if (this._screen === 'history') {
         this.scrollBy(dir * 280);
@@ -346,6 +364,16 @@ __DATA_SLOTS__
     if (code === 'Enter') {
       event.preventDefault();
       if (this._screen === 'list') {
+        if (this._sel >= Math.min(this._chats.length, ROWS - 1)) {
+          this._ttsOn = !this._ttsOn;
+          try {
+            if (typeof wx !== 'undefined' && wx.setStorage) {
+              wx.setStorage({ key: 'muse_tts', data: this._ttsOn ? 'on' : 'off' });
+            }
+          } catch (e) { /* ignore */ }
+          this.renderList();
+          return;
+        }
         const chat = this._chats[this._sel];
         if (chat) this.openChat(chat);
       } else if (this._screen === 'history') {
