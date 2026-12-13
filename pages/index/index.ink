@@ -10,7 +10,7 @@
 // holds the Muse web session and speaks the private web protocol.
 // Screens: list -> history -> compose (voice) -> waiting.
 // Gestures: swipe up/down = move/scroll, tap (Enter) = open/voice/send,
-// BACK = back / reload-then-exit on the list screen. build muse-b6.
+// BACK = back / reload-then-exit on the list screen. build muse-b7.
 const BASE = 'http://100.124.235.107:18766';
 const TOKEN = 'gchat-4c1d9a72';
 const ROWS = 12;
@@ -18,8 +18,8 @@ const EVENTS = 30;
 
 export default {
   data: {
-    build: 'muse-b6',
-    head: 'Muse muse-b6',
+    build: 'muse-b7',
+    head: 'Muse muse-b7',
     status: '起動中…',
     hint: '',
     svTop: 0,
@@ -256,7 +256,7 @@ export default {
         if (isFinal && transcript) {
           this._heard = transcript;
           this._screen = 'compose';
-          this.showOv('認識完了: ' + transcript, 'タップで送信 / BACKで取消');
+          this.showOv('認識完了: ' + transcript, 'タップで送信 / スワイプで聞き直し / BACKで取消');
         } else if (transcript) {
           this.showOv('認識中: ' + transcript.slice(-60), 'BACKで取消');
         }
@@ -378,6 +378,8 @@ export default {
         this.renderList();
       } else if (this._screen === 'history') {
         this.scrollBy(dir * 280);
+      } else if (this._screen === 'compose') {
+        this.listen();
       }
       return;
     }
