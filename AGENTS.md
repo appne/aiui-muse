@@ -71,3 +71,12 @@ Builds:
   high cycle, persisted muse_quality, default
   normal). Framing is by feel: system preview is
   just a green frame, shutter timing unclear.
+- muse-b17..b20 (2026-12-14, DEVICE-VERIFIED):
+  b17 compose swipe-up cycles photo selection
+  (none/low/high after b18 dropped normal and the
+  list quality row); tap shoots when selected,
+  sends when none. b19/b20 thumbnails: server
+  probes real image dims (PNG/WebP/JPEG headers
+  via /fs/read, cached) into img.w/h; page picks
+  nearest of 29 aspect boxes (ar 0.2-4.8, fit
+  320x360). Panorama verified OK by user.
