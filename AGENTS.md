@@ -38,3 +38,15 @@ Builds:
   2026-12-14; no upload step for images).
   Studio direct edit blocked by stale muse-b3 draft
   in both cloud browsers; user imported from staging.
+- muse-b10 (2026-12-14, DEVICE-VERIFIED same day):
+  photo thumbnails in history. Server parses
+  [image:image/<mime> workspace/...] markers out of
+  display_text into ev.img and serves GET /thumb
+  (token in query) fetching the file via tunneled
+  /fs/read {path,offset,len} -> data_base64, then
+  downscales with laptop ffmpeg to 320px-wide JPEG
+  (~15KB vs 373KB original; cached). Page: literal
+  I0..I29 <image> slots 320x240 under each event,
+  .gone2 collapse, height estimate +248. User:
+  display is big; half size might be better, but
+  keep as-is for now (2026-12-14).
