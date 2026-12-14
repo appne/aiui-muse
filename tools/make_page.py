@@ -11,7 +11,7 @@ setup = r'''
 // holds the Muse web session and speaks the private web protocol.
 // Screens: list -> history -> compose (voice) -> waiting.
 // Gestures: swipe up/down = move/scroll, tap (Enter) = open/voice/send,
-// BACK = back / reload-then-exit on the list screen. build muse-b15.
+// BACK = back / reload-then-exit on the list screen. build muse-b16.
 const BASE = 'http://100.124.235.107:18766';
 const TOKEN = 'gchat-4c1d9a72';
 const ROWS = 12;
@@ -19,8 +19,8 @@ const EVENTS = 30;
 
 export default {
   data: {
-    build: 'muse-b15',
-    head: 'Muse muse-b15',
+    build: 'muse-b16',
+    head: 'Muse muse-b16',
     status: '起動中…',
     hint: '',
     svTop: 0,
@@ -44,10 +44,20 @@ __DATA_SLOTS__
   _svMax: 0,
   _pollTimer: null,
   _ttsOn: true,
+  _quality: 'normal',
 
   onLoad() {
     try {
       if (typeof wx !== 'undefined' && wx.getStorage) {
+        wx.getStorage({
+          key: 'muse_quality',
+          success: (res) => {
+            if (res && (res.data === 'low' || res.data === 'normal' || res.data === 'high')) {
+              this._quality = res.data;
+            }
+            if (this._screen === 'list') this.renderList();
+          }
+        });
         wx.getStorage({
           key: 'muse_tts',
           success: (res) => {
@@ -90,15 +100,19 @@ __DATA_SLOTS__
     });
   },
   renderList() {
-    const rows = this._chats.slice(0, ROWS - 1).map((c, i) => {
+    const rows = this._chats.slice(0, ROWS - 2).map((c, i) => {
       const mark = i === this._sel ? '> ' : '  ';
       const unread = c.unread > 0 ? ' (' + c.unread + ')' : '';
       return { text: mark + c.title + unread, cls: i === this._sel ? 'row sel' : 'row' };
     });
-    const ti = Math.min(this._chats.length, ROWS - 1);
+    const ti = Math.min(this._chats.length, ROWS - 2);
     rows.push({
       text: (ti === this._sel ? '> ' : '  ') + '返信読み上げ: ' + (this._ttsOn ? 'ON' : 'OFF'),
       cls: ti === this._sel ? 'row sel' : 'row'
+    });
+    rows.push({
+      text: (ti + 1 === this._sel ? '> ' : '  ') + '写真画質: ' + this._quality,
+      cls: ti + 1 === this._sel ? 'row sel' : 'row'
     });
     this.renderRows(rows);
     this.sd({
@@ -316,7 +330,7 @@ __DATA_SLOTS__
     try {
       const ctx = wx.media.createCameraContext();
       const photo = await ctx.takePhoto({
-        quality: 'normal', mode: 'default', enableSystemPreview: true
+        quality: this._quality, mode: 'default', enableSystemPreview: true
       });
       this._photo = {
         data_base64: wx.arrayBufferToBase64(photo.data),
@@ -417,7 +431,7 @@ __DATA_SLOTS__
       event.preventDefault();
       const dir = code === 'ArrowDown' ? 1 : -1;
       if (this._screen === 'list' && this._chats.length) {
-        this._sel = Math.min(Math.min(this._chats.length, ROWS - 1), Math.max(0, this._sel + dir));
+        this._sel = Math.min(Math.min(this._chats.length, ROWS - 2) + 1, Math.max(0, this._sel + dir));
         this.renderList();
       } else if (this._screen === 'history') {
         this.scrollBy(dir * 280);
@@ -430,7 +444,18 @@ __DATA_SLOTS__
     if (code === 'Enter') {
       event.preventDefault();
       if (this._screen === 'list') {
-        if (this._sel >= Math.min(this._chats.length, ROWS - 1)) {
+        if (this._sel === Math.min(this._chats.length, ROWS - 2) + 1) {
+          const order = ['low', 'normal', 'high'];
+          this._quality = order[(order.indexOf(this._quality) + 1) % 3];
+          try {
+            if (typeof wx !== 'undefined' && wx.setStorage) {
+              wx.setStorage({ key: 'muse_quality', data: this._quality });
+            }
+          } catch (e) { /* ignore */ }
+          this.renderList();
+          return;
+        }
+        if (this._sel >= Math.min(this._chats.length, ROWS - 2)) {
           this._ttsOn = !this._ttsOn;
           try {
             if (typeof wx !== 'undefined' && wx.setStorage) {
