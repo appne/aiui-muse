@@ -50,3 +50,13 @@ Builds:
   .gone2 collapse, height estimate +248. User:
   display is big; half size might be better, but
   keep as-is for now (2026-12-14).
+- muse-b11/b12 (2026-12-14, DEVICE-VERIFIED): 15 s
+  auto-refresh while viewing history (fresh=1 bypasses
+  server cache); new messages append, auto-scroll to
+  bottom only when within 60 px of it (b11 used 300,
+  one swipe back still jumped). Known minor issue
+  accepted by user: view still shifts slightly on
+  refresh while scrolled up. Server history cache +
+  prefetch on /chats added same day (cache-first
+  /history, stale answer + background refresh, sync
+  fetch when last event is user's = reply awaited).
