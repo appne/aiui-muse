@@ -10,7 +10,7 @@
 // holds the Muse web session and speaks the private web protocol.
 // Screens: list -> history -> compose (voice) -> waiting.
 // Gestures: swipe up/down = move/scroll, tap (Enter) = open/voice/send,
-// BACK = back / reload-then-exit on the list screen. build muse-b17.
+// BACK = back / reload-then-exit on the list screen. build muse-b18.
 const BASE = 'http://100.124.235.107:18766';
 const TOKEN = 'gchat-4c1d9a72';
 const ROWS = 12;
@@ -18,8 +18,8 @@ const EVENTS = 30;
 
 export default {
   data: {
-    build: 'muse-b17',
-    head: 'Muse muse-b17',
+    build: 'muse-b18',
+    head: 'Muse muse-b18',
     status: '起動中…',
     hint: '',
     svTop: 0,
@@ -140,19 +140,15 @@ export default {
     });
   },
   renderList() {
-    const rows = this._chats.slice(0, ROWS - 2).map((c, i) => {
+    const rows = this._chats.slice(0, ROWS - 1).map((c, i) => {
       const mark = i === this._sel ? '> ' : '  ';
       const unread = c.unread > 0 ? ' (' + c.unread + ')' : '';
       return { text: mark + c.title + unread, cls: i === this._sel ? 'row sel' : 'row' };
     });
-    const ti = Math.min(this._chats.length, ROWS - 2);
+    const ti = Math.min(this._chats.length, ROWS - 1);
     rows.push({
       text: (ti === this._sel ? '> ' : '  ') + '返信読み上げ: ' + (this._ttsOn ? 'ON' : 'OFF'),
       cls: ti === this._sel ? 'row sel' : 'row'
-    });
-    rows.push({
-      text: (ti + 1 === this._sel ? '> ' : '  ') + '写真画質: ' + this._quality,
-      cls: ti + 1 === this._sel ? 'row sel' : 'row'
     });
     this.renderRows(rows);
     this.sd({
@@ -365,9 +361,9 @@ export default {
     this.sd({ status: '取消しました', hint: 'タップで音声入力 / BACK一覧' });
   },
   cyclePhotoSel() {
-    const order = [null, 'low', 'normal', 'high'];
+    const order = [null, 'low', 'high'];
     const i = order.indexOf(this._photoSel || null);
-    this._photoSel = order[(i + 1) % 4];
+    this._photoSel = order[(i + 1) % 3];
     if (this._photoSel) {
       this.showOv('認識完了: ' + this._heard,
         '撮影: ' + this._photoSel + '（タップで撮影）/ 上スワイプで画質変更 / BACK取消');
@@ -485,7 +481,7 @@ export default {
       event.preventDefault();
       const dir = code === 'ArrowDown' ? 1 : -1;
       if (this._screen === 'list' && this._chats.length) {
-        this._sel = Math.min(Math.min(this._chats.length, ROWS - 2) + 1, Math.max(0, this._sel + dir));
+        this._sel = Math.min(Math.min(this._chats.length, ROWS - 1), Math.max(0, this._sel + dir));
         this.renderList();
       } else if (this._screen === 'history') {
         this.scrollBy(dir * 280);
@@ -498,18 +494,7 @@ export default {
     if (code === 'Enter') {
       event.preventDefault();
       if (this._screen === 'list') {
-        if (this._sel === Math.min(this._chats.length, ROWS - 2) + 1) {
-          const order = ['low', 'normal', 'high'];
-          this._quality = order[(order.indexOf(this._quality) + 1) % 3];
-          try {
-            if (typeof wx !== 'undefined' && wx.setStorage) {
-              wx.setStorage({ key: 'muse_quality', data: this._quality });
-            }
-          } catch (e) { /* ignore */ }
-          this.renderList();
-          return;
-        }
-        if (this._sel >= Math.min(this._chats.length, ROWS - 2)) {
+        if (this._sel >= Math.min(this._chats.length, ROWS - 1)) {
           this._ttsOn = !this._ttsOn;
           try {
             if (typeof wx !== 'undefined' && wx.setStorage) {
