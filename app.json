@@ -6,6 +6,7 @@
     "navigationBarTitleText": "aiui-muse"
   },
   "permissions": [
-    "RECORD_AUDIO"
+    "RECORD_AUDIO",
+    "CAMERA"
   ]
 }

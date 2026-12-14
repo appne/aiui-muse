@@ -10,7 +10,7 @@
 // holds the Muse web session and speaks the private web protocol.
 // Screens: list -> history -> compose (voice) -> waiting.
 // Gestures: swipe up/down = move/scroll, tap (Enter) = open/voice/send,
-// BACK = back / reload-then-exit on the list screen. build muse-b8.
+// BACK = back / reload-then-exit on the list screen. build muse-b9.
 const BASE = 'http://100.124.235.107:18766';
 const TOKEN = 'gchat-4c1d9a72';
 const ROWS = 12;
@@ -18,8 +18,8 @@ const EVENTS = 30;
 
 export default {
   data: {
-    build: 'muse-b8',
-    head: 'Muse muse-b8',
+    build: 'muse-b9',
+    head: 'Muse muse-b9',
     status: '起動中…',
     hint: '',
     svTop: 0,
@@ -252,6 +252,7 @@ export default {
     }
     this._rec = rec;
     this._heard = '';
+    this._photo = null;
     this._savedTop = this._svTop || 0;
     this._screen = 'listening';
     try { rec.lang = 'ja-JP'; } catch (e) { /* ignore */ }
@@ -273,7 +274,7 @@ export default {
         if (isFinal && transcript) {
           this._heard = transcript;
           this._screen = 'compose';
-          this.showOv('認識完了: ' + transcript, 'タップで送信 / スワイプで聞き直し / BACKで取消');
+          this.showOv('認識完了: ' + transcript, 'タップ送信 / 上スワイプ写真 / 下スワイプ聞き直し / BACK取消');
         } else if (transcript) {
           this.showOv('認識中: ' + transcript.slice(-60), 'BACKで取消');
         }
@@ -306,14 +307,36 @@ export default {
     this.hideOv();
     this.sd({ status: '取消しました', hint: 'タップで音声入力 / BACK一覧' });
   },
+  async takePhoto() {
+    if (this._screen !== 'compose' || this._shooting) return;
+    this._shooting = true;
+    this.showOv('撮影中…', '');
+    try {
+      const ctx = wx.media.createCameraContext();
+      const photo = await ctx.takePhoto({
+        quality: 'high', mode: 'default', enableSystemPreview: true
+      });
+      this._photo = {
+        data_base64: wx.arrayBufferToBase64(photo.data),
+        mime_type: photo.mimeType || 'image/webp',
+        filename: 'glasses-photo.webp'
+      };
+      this.showOv('認識完了: ' + this._heard, '写真添付済 / タップ送信 / 下スワイプ聞き直し / BACK取消');
+    } catch (e) {
+      this.showOv('撮影NG: ' + String((e && e.message) || e).slice(0, 40),
+        'タップ送信 / 上スワイプ写真 / 下スワイプ聞き直し / BACK取消');
+    }
+    this._shooting = false;
+  },
   sendHeard() {
     const text = this._heard;
-    if (!text) return;
+    if (!text && !this._photo) return;
     this._screen = 'waiting';
     this.hideOv();
     this.sd({ status: '送信中…', hint: '' });
     const beforeSeq = this._lastSeq;
-    this.req('/send', 'POST', { chat: this._chat.id, text: text }, () => {
+    this.req('/send', 'POST', { chat: this._chat.id, text: text, image: this._photo || undefined }, () => {
+      this._photo = null;
       this.sd({ status: '送信済み — 返信待ち…' });
       this.pollReply(beforeSeq, 0);
     }, (err) => {
@@ -397,7 +420,8 @@ export default {
       } else if (this._screen === 'history') {
         this.scrollBy(dir * 280);
       } else if (this._screen === 'compose') {
-        this.listen();
+        if (code === 'ArrowUp') this.takePhoto();
+        else this.listen();
       }
       return;
     }
