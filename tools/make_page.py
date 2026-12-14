@@ -11,7 +11,7 @@ setup = r'''
 // holds the Muse web session and speaks the private web protocol.
 // Screens: list -> history -> compose (voice) -> waiting.
 // Gestures: swipe up/down = move/scroll, tap (Enter) = open/voice/send,
-// BACK = back / reload-then-exit on the list screen. build muse-b12.
+// BACK = back / reload-then-exit on the list screen. build muse-b13.
 const BASE = 'http://100.124.235.107:18766';
 const TOKEN = 'gchat-4c1d9a72';
 const ROWS = 12;
@@ -19,8 +19,8 @@ const EVENTS = 30;
 
 export default {
   data: {
-    build: 'muse-b12',
-    head: 'Muse muse-b12',
+    build: 'muse-b13',
+    head: 'Muse muse-b13',
     status: '起動中…',
     hint: '',
     svTop: 0,
@@ -168,9 +168,16 @@ __DATA_SLOTS__
   fmtTime(ms) {
     if (!ms) return '--:--';
     const d = new Date(ms);
+    const now = new Date();
     const h = d.getHours();
     const m = ('0' + d.getMinutes()).slice(-2);
-    return h + ':' + m;
+    const sameDay = d.getFullYear() === now.getFullYear()
+      && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+    if (sameDay) return h + ':' + m;
+    const mo = ('0' + (d.getMonth() + 1)).slice(-2);
+    const da = ('0' + d.getDate()).slice(-2);
+    const hh = ('0' + h).slice(-2);
+    return d.getFullYear() + '/' + mo + '/' + da + ' ' + hh + ':' + m;
   },
   renderHistory(scrollBottom) {
     const patch = {};
