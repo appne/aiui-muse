@@ -11,7 +11,7 @@ setup = r'''
 // holds the Muse web session and speaks the private web protocol.
 // Screens: list -> history -> compose (voice) -> waiting.
 // Gestures: swipe up/down = move/scroll, tap (Enter) = open/voice/send,
-// BACK = back / reload-then-exit on the list screen. build muse-b16.
+// BACK = back / reload-then-exit on the list screen. build muse-b17.
 const BASE = 'http://100.124.235.107:18766';
 const TOKEN = 'gchat-4c1d9a72';
 const ROWS = 12;
@@ -19,8 +19,8 @@ const EVENTS = 30;
 
 export default {
   data: {
-    build: 'muse-b16',
-    head: 'Muse muse-b16',
+    build: 'muse-b17',
+    head: 'Muse muse-b17',
     status: '起動中…',
     hint: '',
     svTop: 0,
@@ -269,6 +269,7 @@ __DATA_SLOTS__
     this._rec = rec;
     this._heard = '';
     this._photo = null;
+    this._photoSel = null;
     this._savedTop = this._svTop || 0;
     this._screen = 'listening';
     try { rec.lang = 'ja-JP'; } catch (e) { /* ignore */ }
@@ -290,7 +291,7 @@ __DATA_SLOTS__
         if (isFinal && transcript) {
           this._heard = transcript;
           this._screen = 'compose';
-          this.showOv('認識完了: ' + transcript, 'タップ送信 / 上スワイプ写真 / 下スワイプ聞き直し / BACK取消');
+          this.showOv('認識完了: ' + transcript, 'タップ送信 / 上スワイプ撮影選択 / 下スワイプ聞き直し / BACK取消');
         } else if (transcript) {
           this.showOv('認識中: ' + transcript.slice(-60), 'BACKで取消');
         }
@@ -323,6 +324,18 @@ __DATA_SLOTS__
     this.hideOv();
     this.sd({ status: '取消しました', hint: 'タップで音声入力 / BACK一覧' });
   },
+  cyclePhotoSel() {
+    const order = [null, 'low', 'normal', 'high'];
+    const i = order.indexOf(this._photoSel || null);
+    this._photoSel = order[(i + 1) % 4];
+    if (this._photoSel) {
+      this.showOv('認識完了: ' + this._heard,
+        '撮影: ' + this._photoSel + '（タップで撮影）/ 上スワイプで画質変更 / BACK取消');
+    } else {
+      this.showOv('認識完了: ' + this._heard,
+        'タップ送信 / 上スワイプ撮影選択 / 下スワイプ聞き直し / BACK取消');
+    }
+  },
   async takePhoto() {
     if (this._screen !== 'compose' || this._shooting) return;
     this._shooting = true;
@@ -330,17 +343,18 @@ __DATA_SLOTS__
     try {
       const ctx = wx.media.createCameraContext();
       const photo = await ctx.takePhoto({
-        quality: this._quality, mode: 'default', enableSystemPreview: true
+        quality: this._photoSel || this._quality, mode: 'default', enableSystemPreview: true
       });
       this._photo = {
         data_base64: wx.arrayBufferToBase64(photo.data),
         mime_type: photo.mimeType || 'image/webp',
         filename: 'glasses-photo.webp'
       };
-      this.showOv('認識完了: ' + this._heard, '写真添付済 / タップ送信 / 下スワイプ聞き直し / BACK取消');
+      this._photoSel = null;
+      this.showOv('認識完了: ' + this._heard, '写真添付済 / タップ送信 / 上スワイプ撮り直し / 下スワイプ聞き直し / BACK取消');
     } catch (e) {
       this.showOv('撮影NG: ' + String((e && e.message) || e).slice(0, 40),
-        'タップ送信 / 上スワイプ写真 / 下スワイプ聞き直し / BACK取消');
+        'タップ送信 / 上スワイプ撮影選択 / 下スワイプ聞き直し / BACK取消');
     }
     this._shooting = false;
   },
@@ -436,7 +450,7 @@ __DATA_SLOTS__
       } else if (this._screen === 'history') {
         this.scrollBy(dir * 280);
       } else if (this._screen === 'compose') {
-        if (code === 'ArrowUp') this.takePhoto();
+        if (code === 'ArrowUp') this.cyclePhotoSel();
         else this.listen();
       }
       return;
@@ -470,7 +484,8 @@ __DATA_SLOTS__
       } else if (this._screen === 'history') {
         this.listen();
       } else if (this._screen === 'compose') {
-        this.sendHeard();
+        if (this._photoSel) this.takePhoto();
+        else this.sendHeard();
       }
     }
   }
