@@ -60,3 +60,14 @@ Builds:
   prefetch on /chats added same day (cache-first
   /history, stale answer + background refresh, sync
   fetch when last event is user's = reply awaited).
+- muse-b13..b16 (2026-12-14, DEVICE-VERIFIED):
+  b13 date in timestamp for older messages
+  (2026/12/13 06:30 format). b14/b15 takePhoto
+  quality low/normal trials: resolution stays
+  1080x1440, only compression changes (high
+  370-550KB, normal ~258KB, low 43-121KB); normal
+  reads fine print when close and steady. b16
+  photo-quality setting row in list (low/normal/
+  high cycle, persisted muse_quality, default
+  normal). Framing is by feel: system preview is
+  just a green frame, shutter timing unclear.
