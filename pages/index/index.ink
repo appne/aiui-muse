@@ -10,7 +10,7 @@
 // holds the Muse web session and speaks the private web protocol.
 // Screens: list -> history -> compose (voice) -> waiting.
 // Gestures: swipe up/down = move/scroll, tap (Enter) = open/voice/send,
-// BACK = back / reload-then-exit on the list screen. build muse-b10.
+// BACK = back / reload-then-exit on the list screen. build muse-b11.
 const BASE = 'http://100.124.235.107:18766';
 const TOKEN = 'gchat-4c1d9a72';
 const ROWS = 12;
@@ -18,8 +18,8 @@ const EVENTS = 30;
 
 export default {
   data: {
-    build: 'muse-b10',
-    head: 'Muse muse-b10',
+    build: 'muse-b11',
+    head: 'Muse muse-b11',
     status: '起動中…',
     hint: '',
     svTop: 0,
@@ -169,6 +169,28 @@ export default {
     this._screen = 'history';
     this.sd({ head: chat.title, status: '履歴を取得中…', hint: '' });
     this.loadHistory(true);
+    this.startAutoRefresh();
+  },
+  // While viewing history, check every 15 s for new messages
+  // (Muse sometimes speaks again after a gap). Scrolls to the
+  // bottom only if already near it, so reading back is undisturbed.
+  startAutoRefresh() {
+    if (this._autoTimer) clearInterval(this._autoTimer);
+    this._autoTimer = setInterval(() => {
+      if (this._screen !== 'history' || !this._chat) return;
+      const chat = this._chat;
+      const beforeSeq = this._lastSeq;
+      this.req('/history?chat=' + encodeURIComponent(chat.id) + '&limit=' + EVENTS, 'GET', null, (d) => {
+        if (this._chat !== chat || this._screen !== 'history') return;
+        const events = d.events || [];
+        const lastSeq = events.length ? events[events.length - 1].seq : 0;
+        if (lastSeq === beforeSeq) return;
+        const nearBottom = (this._svTop || 0) >= (this._svMax || 0) - 300;
+        this._events = events;
+        this._lastSeq = lastSeq;
+        this.renderHistory(nearBottom);
+      }, () => {});
+    }, 15000);
   },
   loadHistory(scrollBottom, done) {
     const chat = this._chat;
