@@ -607,151 +607,151 @@ ink = f'''<script def>
   width: 376px;
   margin-top: 6px;
 }}
-.th0 {
+.th0 {{
   width: 72px;
   height: 360px;
   margin-bottom: 8px;
-}
-.th1 {
+}}
+.th1 {{
   width: 81px;
   height: 360px;
   margin-bottom: 8px;
-}
-.th2 {
+}}
+.th2 {{
   width: 90px;
   height: 359px;
   margin-bottom: 8px;
-}
-.th3 {
+}}
+.th3 {{
   width: 101px;
   height: 359px;
   margin-bottom: 8px;
-}
-.th4 {
+}}
+.th4 {{
   width: 113px;
   height: 359px;
   margin-bottom: 8px;
-}
-.th5 {
+}}
+.th5 {{
   width: 127px;
   height: 360px;
   margin-bottom: 8px;
-}
-.th6 {
+}}
+.th6 {{
   width: 142px;
   height: 360px;
   margin-bottom: 8px;
-}
-.th7 {
+}}
+.th7 {{
   width: 159px;
   height: 360px;
   margin-bottom: 8px;
-}
-.th8 {
+}}
+.th8 {{
   width: 178px;
   height: 359px;
   margin-bottom: 8px;
-}
-.th9 {
+}}
+.th9 {{
   width: 200px;
   height: 360px;
   margin-bottom: 8px;
-}
-.th10 {
+}}
+.th10 {{
   width: 224px;
   height: 360px;
   margin-bottom: 8px;
-}
-.th11 {
+}}
+.th11 {{
   width: 250px;
   height: 359px;
   margin-bottom: 8px;
-}
-.th12 {
+}}
+.th12 {{
   width: 281px;
   height: 360px;
   margin-bottom: 8px;
-}
-.th13 {
+}}
+.th13 {{
   width: 314px;
   height: 360px;
   margin-bottom: 8px;
-}
-.th14 {
+}}
+.th14 {{
   width: 320px;
   height: 327px;
   margin-bottom: 8px;
-}
-.th15 {
+}}
+.th15 {{
   width: 320px;
   height: 292px;
   margin-bottom: 8px;
-}
-.th16 {
+}}
+.th16 {{
   width: 320px;
   height: 261px;
   margin-bottom: 8px;
-}
-.th17 {
+}}
+.th17 {{
   width: 320px;
   height: 233px;
   margin-bottom: 8px;
-}
-.th18 {
+}}
+.th18 {{
   width: 320px;
   height: 208px;
   margin-bottom: 8px;
-}
-.th19 {
+}}
+.th19 {{
   width: 320px;
   height: 186px;
   margin-bottom: 8px;
-}
-.th20 {
+}}
+.th20 {{
   width: 320px;
   height: 166px;
   margin-bottom: 8px;
-}
-.th21 {
+}}
+.th21 {{
   width: 320px;
   height: 148px;
   margin-bottom: 8px;
-}
-.th22 {
+}}
+.th22 {{
   width: 320px;
   height: 132px;
   margin-bottom: 8px;
-}
-.th23 {
+}}
+.th23 {{
   width: 320px;
   height: 118px;
   margin-bottom: 8px;
-}
-.th24 {
+}}
+.th24 {{
   width: 320px;
   height: 105px;
   margin-bottom: 8px;
-}
-.th25 {
+}}
+.th25 {{
   width: 320px;
   height: 94px;
   margin-bottom: 8px;
-}
-.th26 {
+}}
+.th26 {{
   width: 320px;
   height: 84px;
   margin-bottom: 8px;
-}
-.th27 {
+}}
+.th27 {{
   width: 320px;
   height: 75px;
   margin-bottom: 8px;
-}
-.th28 {
+}}
+.th28 {{
   width: 320px;
   height: 67px;
   margin-bottom: 8px;
-}
+}}
 .gone2 {{
   width: 0px;
   height: 0px;
