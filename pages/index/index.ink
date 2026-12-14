@@ -10,7 +10,7 @@
 // holds the Muse web session and speaks the private web protocol.
 // Screens: list -> history -> compose (voice) -> waiting.
 // Gestures: swipe up/down = move/scroll, tap (Enter) = open/voice/send,
-// BACK = back / reload-then-exit on the list screen. build muse-b18.
+// BACK = back / reload-then-exit on the list screen. build muse-b19.
 const BASE = 'http://100.124.235.107:18766';
 const TOKEN = 'gchat-4c1d9a72';
 const ROWS = 12;
@@ -18,8 +18,8 @@ const EVENTS = 30;
 
 export default {
   data: {
-    build: 'muse-b18',
-    head: 'Muse muse-b18',
+    build: 'muse-b19',
+    head: 'Muse muse-b19',
     status: '起動中…',
     hint: '',
     svTop: 0,
@@ -270,7 +270,7 @@ export default {
       // the internal scroll position sat far below the visible bottom.
       let units = 0;
       for (let k = 0; k < text.length; k++) units += text.charCodeAt(k) > 0x2e7f ? 2 : 1;
-      estH += 16 + Math.max(1, Math.ceil(units / 52)) * 20 + 8 + (ev.img ? 248 : 0);
+      estH += 16 + Math.max(1, Math.ceil(units / 52)) * 20 + 8 + (ev.img ? 328 : 0);
     }
     this._svMax = Math.max(0, estH - 300);
     if (scrollBottom) patch.svTop = this._svMax;
@@ -715,8 +715,8 @@ export default {
   margin-top: 6px;
 }
 .thumb {
-  width: 320px;
-  height: 240px;
+  width: 240px;
+  height: 320px;
   margin-bottom: 8px;
 }
 .gone2 {
