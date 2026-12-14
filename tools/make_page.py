@@ -11,7 +11,7 @@ setup = r'''
 // holds the Muse web session and speaks the private web protocol.
 // Screens: list -> history -> compose (voice) -> waiting.
 // Gestures: swipe up/down = move/scroll, tap (Enter) = open/voice/send,
-// BACK = back / reload-then-exit on the list screen. build muse-b9.
+// BACK = back / reload-then-exit on the list screen. build muse-b10.
 const BASE = 'http://100.124.235.107:18766';
 const TOKEN = 'gchat-4c1d9a72';
 const ROWS = 12;
@@ -19,8 +19,8 @@ const EVENTS = 30;
 
 export default {
   data: {
-    build: 'muse-b9',
-    head: 'Muse muse-b9',
+    build: 'muse-b10',
+    head: 'Muse muse-b10',
     status: '起動中…',
     hint: '',
     svTop: 0,
@@ -117,6 +117,8 @@ __DATA_SLOTS__
       patch['M' + i + 'c'] = 'meta gone';
       patch['E' + i] = '';
       patch['E' + i + 'c'] = 'ev gone';
+      patch['I' + i] = '';
+      patch['I' + i + 'c'] = 'thumb gone2';
     }
     this.sd(patch);
   },
@@ -162,6 +164,8 @@ __DATA_SLOTS__
         patch['M' + i + 'c'] = 'meta gone';
         patch['E' + i] = '';
         patch['E' + i + 'c'] = 'ev gone';
+        patch['I' + i] = '';
+        patch['I' + i + 'c'] = 'thumb gone2';
         continue;
       }
       const who = ev.role === 'user' ? '自分' : (ev.role === 'assistant' ? 'Muse' : ev.role);
@@ -172,13 +176,22 @@ __DATA_SLOTS__
       patch['M' + i + 'c'] = mine ? 'meta mine' : 'meta';
       patch['E' + i] = text;
       patch['E' + i + 'c'] = mine ? 'ev mine' : 'ev';
+      if (ev.img && ev.img.path) {
+        patch['I' + i] = BASE + '/thumb?token=' + TOKEN
+          + '&mime=' + encodeURIComponent(ev.img.mime || 'image/webp')
+          + '&path=' + encodeURIComponent(ev.img.path);
+        patch['I' + i + 'c'] = 'thumb';
+      } else {
+        patch['I' + i] = '';
+        patch['I' + i + 'c'] = 'thumb gone2';
+      }
       // Width-aware line estimate: full-width chars count 2 units,
       // half-width 1; ~52 units fit the 436px / 16px line. The old
       // chars/26 estimate overshot the real height by ~4 swipes, so
       // the internal scroll position sat far below the visible bottom.
       let units = 0;
       for (let k = 0; k < text.length; k++) units += text.charCodeAt(k) > 0x2e7f ? 2 : 1;
-      estH += 16 + Math.max(1, Math.ceil(units / 52)) * 20 + 8;
+      estH += 16 + Math.max(1, Math.ceil(units / 52)) * 20 + 8 + (ev.img ? 248 : 0);
     }
     this._svMax = Math.max(0, estH - 300);
     if (scrollBottom) patch.svTop = this._svMax;
@@ -414,14 +427,15 @@ data_slots = []
 for i in range(ROWS):
     data_slots.append(f"    R{i}: '', R{i}c: 'row gone',")
 for i in range(EVENTS):
-    data_slots.append(f"    M{i}: '', M{i}c: 'meta gone', E{i}: '', E{i}c: 'ev gone',")
+    data_slots.append(f"    M{i}: '', M{i}c: 'meta gone', E{i}: '', E{i}c: 'ev gone', I{i}: '', I{i}c: 'thumb gone2',")
 setup = setup.replace('__DATA_SLOTS__', '\n'.join(data_slots))
 
 template_rows = '\n'.join(
     f'    <text class="{{{{ R{i}c }}}}">{{{{ R{i} }}}}</text>' for i in range(ROWS))
 template_events = '\n'.join(
     f'    <text class="{{{{ M{i}c }}}}">{{{{ M{i} }}}}</text>\n'
-    f'    <text class="{{{{ E{i}c }}}}">{{{{ E{i} }}}}</text>' for i in range(EVENTS))
+    f'    <text class="{{{{ E{i}c }}}}">{{{{ E{i} }}}}</text>\n'
+    f'    <image class="{{{{ I{i}c }}}}" src="{{{{ I{i} }}}}" />' for i in range(EVENTS))
 
 ink = f'''<script def>
 {{
@@ -527,6 +541,16 @@ ink = f'''<script def>
   line-height: 19px;
   width: 376px;
   margin-top: 6px;
+}}
+.thumb {{
+  width: 320px;
+  height: 240px;
+  margin-bottom: 8px;
+}}
+.gone2 {{
+  width: 0px;
+  height: 0px;
+  margin: 0px;
 }}
 .gone3 {{
   display: none;

@@ -10,7 +10,7 @@
 // holds the Muse web session and speaks the private web protocol.
 // Screens: list -> history -> compose (voice) -> waiting.
 // Gestures: swipe up/down = move/scroll, tap (Enter) = open/voice/send,
-// BACK = back / reload-then-exit on the list screen. build muse-b9.
+// BACK = back / reload-then-exit on the list screen. build muse-b10.
 const BASE = 'http://100.124.235.107:18766';
 const TOKEN = 'gchat-4c1d9a72';
 const ROWS = 12;
@@ -18,8 +18,8 @@ const EVENTS = 30;
 
 export default {
   data: {
-    build: 'muse-b9',
-    head: 'Muse muse-b9',
+    build: 'muse-b10',
+    head: 'Muse muse-b10',
     status: '起動中…',
     hint: '',
     svTop: 0,
@@ -38,36 +38,36 @@ export default {
     R9: '', R9c: 'row gone',
     R10: '', R10c: 'row gone',
     R11: '', R11c: 'row gone',
-    M0: '', M0c: 'meta gone', E0: '', E0c: 'ev gone',
-    M1: '', M1c: 'meta gone', E1: '', E1c: 'ev gone',
-    M2: '', M2c: 'meta gone', E2: '', E2c: 'ev gone',
-    M3: '', M3c: 'meta gone', E3: '', E3c: 'ev gone',
-    M4: '', M4c: 'meta gone', E4: '', E4c: 'ev gone',
-    M5: '', M5c: 'meta gone', E5: '', E5c: 'ev gone',
-    M6: '', M6c: 'meta gone', E6: '', E6c: 'ev gone',
-    M7: '', M7c: 'meta gone', E7: '', E7c: 'ev gone',
-    M8: '', M8c: 'meta gone', E8: '', E8c: 'ev gone',
-    M9: '', M9c: 'meta gone', E9: '', E9c: 'ev gone',
-    M10: '', M10c: 'meta gone', E10: '', E10c: 'ev gone',
-    M11: '', M11c: 'meta gone', E11: '', E11c: 'ev gone',
-    M12: '', M12c: 'meta gone', E12: '', E12c: 'ev gone',
-    M13: '', M13c: 'meta gone', E13: '', E13c: 'ev gone',
-    M14: '', M14c: 'meta gone', E14: '', E14c: 'ev gone',
-    M15: '', M15c: 'meta gone', E15: '', E15c: 'ev gone',
-    M16: '', M16c: 'meta gone', E16: '', E16c: 'ev gone',
-    M17: '', M17c: 'meta gone', E17: '', E17c: 'ev gone',
-    M18: '', M18c: 'meta gone', E18: '', E18c: 'ev gone',
-    M19: '', M19c: 'meta gone', E19: '', E19c: 'ev gone',
-    M20: '', M20c: 'meta gone', E20: '', E20c: 'ev gone',
-    M21: '', M21c: 'meta gone', E21: '', E21c: 'ev gone',
-    M22: '', M22c: 'meta gone', E22: '', E22c: 'ev gone',
-    M23: '', M23c: 'meta gone', E23: '', E23c: 'ev gone',
-    M24: '', M24c: 'meta gone', E24: '', E24c: 'ev gone',
-    M25: '', M25c: 'meta gone', E25: '', E25c: 'ev gone',
-    M26: '', M26c: 'meta gone', E26: '', E26c: 'ev gone',
-    M27: '', M27c: 'meta gone', E27: '', E27c: 'ev gone',
-    M28: '', M28c: 'meta gone', E28: '', E28c: 'ev gone',
-    M29: '', M29c: 'meta gone', E29: '', E29c: 'ev gone',
+    M0: '', M0c: 'meta gone', E0: '', E0c: 'ev gone', I0: '', I0c: 'thumb gone2',
+    M1: '', M1c: 'meta gone', E1: '', E1c: 'ev gone', I1: '', I1c: 'thumb gone2',
+    M2: '', M2c: 'meta gone', E2: '', E2c: 'ev gone', I2: '', I2c: 'thumb gone2',
+    M3: '', M3c: 'meta gone', E3: '', E3c: 'ev gone', I3: '', I3c: 'thumb gone2',
+    M4: '', M4c: 'meta gone', E4: '', E4c: 'ev gone', I4: '', I4c: 'thumb gone2',
+    M5: '', M5c: 'meta gone', E5: '', E5c: 'ev gone', I5: '', I5c: 'thumb gone2',
+    M6: '', M6c: 'meta gone', E6: '', E6c: 'ev gone', I6: '', I6c: 'thumb gone2',
+    M7: '', M7c: 'meta gone', E7: '', E7c: 'ev gone', I7: '', I7c: 'thumb gone2',
+    M8: '', M8c: 'meta gone', E8: '', E8c: 'ev gone', I8: '', I8c: 'thumb gone2',
+    M9: '', M9c: 'meta gone', E9: '', E9c: 'ev gone', I9: '', I9c: 'thumb gone2',
+    M10: '', M10c: 'meta gone', E10: '', E10c: 'ev gone', I10: '', I10c: 'thumb gone2',
+    M11: '', M11c: 'meta gone', E11: '', E11c: 'ev gone', I11: '', I11c: 'thumb gone2',
+    M12: '', M12c: 'meta gone', E12: '', E12c: 'ev gone', I12: '', I12c: 'thumb gone2',
+    M13: '', M13c: 'meta gone', E13: '', E13c: 'ev gone', I13: '', I13c: 'thumb gone2',
+    M14: '', M14c: 'meta gone', E14: '', E14c: 'ev gone', I14: '', I14c: 'thumb gone2',
+    M15: '', M15c: 'meta gone', E15: '', E15c: 'ev gone', I15: '', I15c: 'thumb gone2',
+    M16: '', M16c: 'meta gone', E16: '', E16c: 'ev gone', I16: '', I16c: 'thumb gone2',
+    M17: '', M17c: 'meta gone', E17: '', E17c: 'ev gone', I17: '', I17c: 'thumb gone2',
+    M18: '', M18c: 'meta gone', E18: '', E18c: 'ev gone', I18: '', I18c: 'thumb gone2',
+    M19: '', M19c: 'meta gone', E19: '', E19c: 'ev gone', I19: '', I19c: 'thumb gone2',
+    M20: '', M20c: 'meta gone', E20: '', E20c: 'ev gone', I20: '', I20c: 'thumb gone2',
+    M21: '', M21c: 'meta gone', E21: '', E21c: 'ev gone', I21: '', I21c: 'thumb gone2',
+    M22: '', M22c: 'meta gone', E22: '', E22c: 'ev gone', I22: '', I22c: 'thumb gone2',
+    M23: '', M23c: 'meta gone', E23: '', E23c: 'ev gone', I23: '', I23c: 'thumb gone2',
+    M24: '', M24c: 'meta gone', E24: '', E24c: 'ev gone', I24: '', I24c: 'thumb gone2',
+    M25: '', M25c: 'meta gone', E25: '', E25c: 'ev gone', I25: '', I25c: 'thumb gone2',
+    M26: '', M26c: 'meta gone', E26: '', E26c: 'ev gone', I26: '', I26c: 'thumb gone2',
+    M27: '', M27c: 'meta gone', E27: '', E27c: 'ev gone', I27: '', I27c: 'thumb gone2',
+    M28: '', M28c: 'meta gone', E28: '', E28c: 'ev gone', I28: '', I28c: 'thumb gone2',
+    M29: '', M29c: 'meta gone', E29: '', E29c: 'ev gone', I29: '', I29c: 'thumb gone2',
   },
   _screen: 'list',
   _chats: [],
@@ -157,6 +157,8 @@ export default {
       patch['M' + i + 'c'] = 'meta gone';
       patch['E' + i] = '';
       patch['E' + i + 'c'] = 'ev gone';
+      patch['I' + i] = '';
+      patch['I' + i + 'c'] = 'thumb gone2';
     }
     this.sd(patch);
   },
@@ -202,6 +204,8 @@ export default {
         patch['M' + i + 'c'] = 'meta gone';
         patch['E' + i] = '';
         patch['E' + i + 'c'] = 'ev gone';
+        patch['I' + i] = '';
+        patch['I' + i + 'c'] = 'thumb gone2';
         continue;
       }
       const who = ev.role === 'user' ? '自分' : (ev.role === 'assistant' ? 'Muse' : ev.role);
@@ -212,13 +216,22 @@ export default {
       patch['M' + i + 'c'] = mine ? 'meta mine' : 'meta';
       patch['E' + i] = text;
       patch['E' + i + 'c'] = mine ? 'ev mine' : 'ev';
+      if (ev.img && ev.img.path) {
+        patch['I' + i] = BASE + '/thumb?token=' + TOKEN
+          + '&mime=' + encodeURIComponent(ev.img.mime || 'image/webp')
+          + '&path=' + encodeURIComponent(ev.img.path);
+        patch['I' + i + 'c'] = 'thumb';
+      } else {
+        patch['I' + i] = '';
+        patch['I' + i + 'c'] = 'thumb gone2';
+      }
       // Width-aware line estimate: full-width chars count 2 units,
       // half-width 1; ~52 units fit the 436px / 16px line. The old
       // chars/26 estimate overshot the real height by ~4 swipes, so
       // the internal scroll position sat far below the visible bottom.
       let units = 0;
       for (let k = 0; k < text.length; k++) units += text.charCodeAt(k) > 0x2e7f ? 2 : 1;
-      estH += 16 + Math.max(1, Math.ceil(units / 52)) * 20 + 8;
+      estH += 16 + Math.max(1, Math.ceil(units / 52)) * 20 + 8 + (ev.img ? 248 : 0);
     }
     this._svMax = Math.max(0, estH - 300);
     if (scrollBottom) patch.svTop = this._svMax;
@@ -469,64 +482,94 @@ export default {
     <text class="{{ R11c }}">{{ R11 }}</text>
     <text class="{{ M0c }}">{{ M0 }}</text>
     <text class="{{ E0c }}">{{ E0 }}</text>
+    <image class="{{ I0c }}" src="{{ I0 }}" />
     <text class="{{ M1c }}">{{ M1 }}</text>
     <text class="{{ E1c }}">{{ E1 }}</text>
+    <image class="{{ I1c }}" src="{{ I1 }}" />
     <text class="{{ M2c }}">{{ M2 }}</text>
     <text class="{{ E2c }}">{{ E2 }}</text>
+    <image class="{{ I2c }}" src="{{ I2 }}" />
     <text class="{{ M3c }}">{{ M3 }}</text>
     <text class="{{ E3c }}">{{ E3 }}</text>
+    <image class="{{ I3c }}" src="{{ I3 }}" />
     <text class="{{ M4c }}">{{ M4 }}</text>
     <text class="{{ E4c }}">{{ E4 }}</text>
+    <image class="{{ I4c }}" src="{{ I4 }}" />
     <text class="{{ M5c }}">{{ M5 }}</text>
     <text class="{{ E5c }}">{{ E5 }}</text>
+    <image class="{{ I5c }}" src="{{ I5 }}" />
     <text class="{{ M6c }}">{{ M6 }}</text>
     <text class="{{ E6c }}">{{ E6 }}</text>
+    <image class="{{ I6c }}" src="{{ I6 }}" />
     <text class="{{ M7c }}">{{ M7 }}</text>
     <text class="{{ E7c }}">{{ E7 }}</text>
+    <image class="{{ I7c }}" src="{{ I7 }}" />
     <text class="{{ M8c }}">{{ M8 }}</text>
     <text class="{{ E8c }}">{{ E8 }}</text>
+    <image class="{{ I8c }}" src="{{ I8 }}" />
     <text class="{{ M9c }}">{{ M9 }}</text>
     <text class="{{ E9c }}">{{ E9 }}</text>
+    <image class="{{ I9c }}" src="{{ I9 }}" />
     <text class="{{ M10c }}">{{ M10 }}</text>
     <text class="{{ E10c }}">{{ E10 }}</text>
+    <image class="{{ I10c }}" src="{{ I10 }}" />
     <text class="{{ M11c }}">{{ M11 }}</text>
     <text class="{{ E11c }}">{{ E11 }}</text>
+    <image class="{{ I11c }}" src="{{ I11 }}" />
     <text class="{{ M12c }}">{{ M12 }}</text>
     <text class="{{ E12c }}">{{ E12 }}</text>
+    <image class="{{ I12c }}" src="{{ I12 }}" />
     <text class="{{ M13c }}">{{ M13 }}</text>
     <text class="{{ E13c }}">{{ E13 }}</text>
+    <image class="{{ I13c }}" src="{{ I13 }}" />
     <text class="{{ M14c }}">{{ M14 }}</text>
     <text class="{{ E14c }}">{{ E14 }}</text>
+    <image class="{{ I14c }}" src="{{ I14 }}" />
     <text class="{{ M15c }}">{{ M15 }}</text>
     <text class="{{ E15c }}">{{ E15 }}</text>
+    <image class="{{ I15c }}" src="{{ I15 }}" />
     <text class="{{ M16c }}">{{ M16 }}</text>
     <text class="{{ E16c }}">{{ E16 }}</text>
+    <image class="{{ I16c }}" src="{{ I16 }}" />
     <text class="{{ M17c }}">{{ M17 }}</text>
     <text class="{{ E17c }}">{{ E17 }}</text>
+    <image class="{{ I17c }}" src="{{ I17 }}" />
     <text class="{{ M18c }}">{{ M18 }}</text>
     <text class="{{ E18c }}">{{ E18 }}</text>
+    <image class="{{ I18c }}" src="{{ I18 }}" />
     <text class="{{ M19c }}">{{ M19 }}</text>
     <text class="{{ E19c }}">{{ E19 }}</text>
+    <image class="{{ I19c }}" src="{{ I19 }}" />
     <text class="{{ M20c }}">{{ M20 }}</text>
     <text class="{{ E20c }}">{{ E20 }}</text>
+    <image class="{{ I20c }}" src="{{ I20 }}" />
     <text class="{{ M21c }}">{{ M21 }}</text>
     <text class="{{ E21c }}">{{ E21 }}</text>
+    <image class="{{ I21c }}" src="{{ I21 }}" />
     <text class="{{ M22c }}">{{ M22 }}</text>
     <text class="{{ E22c }}">{{ E22 }}</text>
+    <image class="{{ I22c }}" src="{{ I22 }}" />
     <text class="{{ M23c }}">{{ M23 }}</text>
     <text class="{{ E23c }}">{{ E23 }}</text>
+    <image class="{{ I23c }}" src="{{ I23 }}" />
     <text class="{{ M24c }}">{{ M24 }}</text>
     <text class="{{ E24c }}">{{ E24 }}</text>
+    <image class="{{ I24c }}" src="{{ I24 }}" />
     <text class="{{ M25c }}">{{ M25 }}</text>
     <text class="{{ E25c }}">{{ E25 }}</text>
+    <image class="{{ I25c }}" src="{{ I25 }}" />
     <text class="{{ M26c }}">{{ M26 }}</text>
     <text class="{{ E26c }}">{{ E26 }}</text>
+    <image class="{{ I26c }}" src="{{ I26 }}" />
     <text class="{{ M27c }}">{{ M27 }}</text>
     <text class="{{ E27c }}">{{ E27 }}</text>
+    <image class="{{ I27c }}" src="{{ I27 }}" />
     <text class="{{ M28c }}">{{ M28 }}</text>
     <text class="{{ E28c }}">{{ E28 }}</text>
+    <image class="{{ I28c }}" src="{{ I28 }}" />
     <text class="{{ M29c }}">{{ M29 }}</text>
     <text class="{{ E29c }}">{{ E29 }}</text>
+    <image class="{{ I29c }}" src="{{ I29 }}" />
     <text class="hint">{{ hint }}</text>
     </scroll-view>
     <view class="{{ ovCls }}">
@@ -616,6 +659,16 @@ export default {
   line-height: 19px;
   width: 376px;
   margin-top: 6px;
+}
+.thumb {
+  width: 320px;
+  height: 240px;
+  margin-bottom: 8px;
+}
+.gone2 {
+  width: 0px;
+  height: 0px;
+  margin: 0px;
 }
 .gone3 {
   display: none;

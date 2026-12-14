@@ -16,3 +16,25 @@ Builds:
 - muse-b1 (2026-12-13): initial. List (swipe select, tap open),
   history (swipe scroll, tap voice), compose (tap send, BACK cancel),
   reply polling with TTS for short replies.
+- muse-b2 (2026-12-13): own messages weakly tinted, body 16px,
+  time/speaker 13px on its own line.
+- muse-b3 (2026-12-13): voice status labelled 認識中 / 認識完了 and
+  forced on screen (scroll to top while listening/composing, since
+  the status line sits inside the scroll-view; cancel/error restores
+  the saved scroll position).
+
+- muse-b9 (2026-12-14, DEVICE-VERIFIED same day):
+  photo attach. In compose overlay, swipe up
+  (ArrowUp) takes a photo via wx.media
+  createCameraContext().takePhoto (Promise form,
+  CAMERA permission added to app.json) and attaches
+  it; swipe down re-listens; tap sends text+image.
+  Server: /send accepts image {data_base64,
+  mime_type, filename}; musemeow client gained
+  sendToChatWithImage sending /chat/stream items
+  [{type:'text'}, {type:'image', mime_type,
+  data_base64, filename}] (web composer form,
+  reverse-engineered from muse.ai bundle
+  2026-12-14; no upload step for images).
+  Studio direct edit blocked by stale muse-b3 draft
+  in both cloud browsers; user imported from staging.
