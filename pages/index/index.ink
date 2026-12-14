@@ -10,7 +10,7 @@
 // holds the Muse web session and speaks the private web protocol.
 // Screens: list -> history -> compose (voice) -> waiting.
 // Gestures: swipe up/down = move/scroll, tap (Enter) = open/voice/send,
-// BACK = back / reload-then-exit on the list screen. build muse-b11.
+// BACK = back / reload-then-exit on the list screen. build muse-b12.
 const BASE = 'http://100.124.235.107:18766';
 const TOKEN = 'gchat-4c1d9a72';
 const ROWS = 12;
@@ -18,8 +18,8 @@ const EVENTS = 30;
 
 export default {
   data: {
-    build: 'muse-b11',
-    head: 'Muse muse-b11',
+    build: 'muse-b12',
+    head: 'Muse muse-b12',
     status: '起動中…',
     hint: '',
     svTop: 0,
@@ -180,12 +180,12 @@ export default {
       if (this._screen !== 'history' || !this._chat) return;
       const chat = this._chat;
       const beforeSeq = this._lastSeq;
-      this.req('/history?chat=' + encodeURIComponent(chat.id) + '&limit=' + EVENTS, 'GET', null, (d) => {
+      this.req('/history?fresh=1&chat=' + encodeURIComponent(chat.id) + '&limit=' + EVENTS, 'GET', null, (d) => {
         if (this._chat !== chat || this._screen !== 'history') return;
         const events = d.events || [];
         const lastSeq = events.length ? events[events.length - 1].seq : 0;
         if (lastSeq === beforeSeq) return;
-        const nearBottom = (this._svTop || 0) >= (this._svMax || 0) - 300;
+        const nearBottom = (this._svTop || 0) >= (this._svMax || 0) - 60;
         this._events = events;
         this._lastSeq = lastSeq;
         this.renderHistory(nearBottom);
