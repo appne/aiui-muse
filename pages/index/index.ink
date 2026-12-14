@@ -270,7 +270,7 @@ export default {
       // the internal scroll position sat far below the visible bottom.
       let units = 0;
       for (let k = 0; k < text.length; k++) units += text.charCodeAt(k) > 0x2e7f ? 2 : 1;
-      estH += 16 + Math.max(1, Math.ceil(units / 52)) * 20 + 8 + (ev.img ? 328 : 0);
+      estH += 16 + Math.max(1, Math.ceil(units / 52)) * 20 + 8 + (ev.img ? 288 : 0);
     }
     this._svMax = Math.max(0, estH - 300);
     if (scrollBottom) patch.svTop = this._svMax;
@@ -715,8 +715,8 @@ export default {
   margin-top: 6px;
 }
 .thumb {
-  width: 240px;
-  height: 320px;
+  width: 280px;
+  height: 280px;
   margin-bottom: 8px;
 }
 .gone2 {
