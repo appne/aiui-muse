@@ -11,16 +11,17 @@ setup = r'''
 // holds the Muse web session and speaks the private web protocol.
 // Screens: list -> history -> compose (voice) -> waiting.
 // Gestures: swipe up/down = move/scroll, tap (Enter) = open/voice/send,
-// BACK = back / reload-then-exit on the list screen. build muse-b19.
+// BACK = back / reload-then-exit on the list screen. build muse-b20.
 const BASE = 'http://100.124.235.107:18766';
 const TOKEN = 'gchat-4c1d9a72';
 const ROWS = 12;
+const THUMB_BOXES = [[0.2,72,360],[0.224,81,360],[0.251,90,359],[0.281,101,359],[0.315,113,359],[0.352,127,360],[0.395,142,360],[0.442,159,360],[0.495,178,359],[0.555,200,360],[0.621,224,360],[0.696,250,359],[0.779,281,360],[0.873,314,360],[0.977,320,327],[1.095,320,292],[1.226,320,261],[1.373,320,233],[1.538,320,208],[1.723,320,186],[1.929,320,166],[2.161,320,148],[2.42,320,132],[2.71,320,118],[3.036,320,105],[3.4,320,94],[3.808,320,84],[4.265,320,75],[4.777,320,67]];
 const EVENTS = 30;
 
 export default {
   data: {
-    build: 'muse-b19',
-    head: 'Muse muse-b19',
+    build: 'muse-b20',
+    head: 'Muse muse-b20',
     status: '起動中…',
     hint: '',
     svTop: 0,
@@ -219,7 +220,17 @@ __DATA_SLOTS__
         patch['I' + i] = BASE + '/thumb?token=' + TOKEN
           + '&mime=' + encodeURIComponent(ev.img.mime || 'image/webp')
           + '&path=' + encodeURIComponent(ev.img.path);
-        patch['I' + i + 'c'] = 'thumb';
+        let bi = 13;
+        if (ev.img.w && ev.img.h) {
+          const ar = ev.img.w / ev.img.h;
+          let best = 1e9;
+          for (let b = 0; b < THUMB_BOXES.length; b++) {
+            const d = Math.abs(Math.log(ar / THUMB_BOXES[b][0]));
+            if (d < best) { best = d; bi = b; }
+          }
+        }
+        patch['I' + i + 'c'] = 'th' + bi;
+        ev._th = THUMB_BOXES[bi][2] + 8;
       } else {
         patch['I' + i] = '';
         patch['I' + i + 'c'] = 'thumb gone2';
@@ -230,7 +241,7 @@ __DATA_SLOTS__
       // the internal scroll position sat far below the visible bottom.
       let units = 0;
       for (let k = 0; k < text.length; k++) units += text.charCodeAt(k) > 0x2e7f ? 2 : 1;
-      estH += 16 + Math.max(1, Math.ceil(units / 52)) * 20 + 8 + (ev.img ? 288 : 0);
+      estH += 16 + Math.max(1, Math.ceil(units / 52)) * 20 + 8 + (ev.img ? (ev._th || 288) : 0);
     }
     this._svMax = Math.max(0, estH - 300);
     if (scrollBottom) patch.svTop = this._svMax;
@@ -596,11 +607,151 @@ ink = f'''<script def>
   width: 376px;
   margin-top: 6px;
 }}
-.thumb {{
-  width: 280px;
-  height: 280px;
+.th0 {
+  width: 72px;
+  height: 360px;
   margin-bottom: 8px;
-}}
+}
+.th1 {
+  width: 81px;
+  height: 360px;
+  margin-bottom: 8px;
+}
+.th2 {
+  width: 90px;
+  height: 359px;
+  margin-bottom: 8px;
+}
+.th3 {
+  width: 101px;
+  height: 359px;
+  margin-bottom: 8px;
+}
+.th4 {
+  width: 113px;
+  height: 359px;
+  margin-bottom: 8px;
+}
+.th5 {
+  width: 127px;
+  height: 360px;
+  margin-bottom: 8px;
+}
+.th6 {
+  width: 142px;
+  height: 360px;
+  margin-bottom: 8px;
+}
+.th7 {
+  width: 159px;
+  height: 360px;
+  margin-bottom: 8px;
+}
+.th8 {
+  width: 178px;
+  height: 359px;
+  margin-bottom: 8px;
+}
+.th9 {
+  width: 200px;
+  height: 360px;
+  margin-bottom: 8px;
+}
+.th10 {
+  width: 224px;
+  height: 360px;
+  margin-bottom: 8px;
+}
+.th11 {
+  width: 250px;
+  height: 359px;
+  margin-bottom: 8px;
+}
+.th12 {
+  width: 281px;
+  height: 360px;
+  margin-bottom: 8px;
+}
+.th13 {
+  width: 314px;
+  height: 360px;
+  margin-bottom: 8px;
+}
+.th14 {
+  width: 320px;
+  height: 327px;
+  margin-bottom: 8px;
+}
+.th15 {
+  width: 320px;
+  height: 292px;
+  margin-bottom: 8px;
+}
+.th16 {
+  width: 320px;
+  height: 261px;
+  margin-bottom: 8px;
+}
+.th17 {
+  width: 320px;
+  height: 233px;
+  margin-bottom: 8px;
+}
+.th18 {
+  width: 320px;
+  height: 208px;
+  margin-bottom: 8px;
+}
+.th19 {
+  width: 320px;
+  height: 186px;
+  margin-bottom: 8px;
+}
+.th20 {
+  width: 320px;
+  height: 166px;
+  margin-bottom: 8px;
+}
+.th21 {
+  width: 320px;
+  height: 148px;
+  margin-bottom: 8px;
+}
+.th22 {
+  width: 320px;
+  height: 132px;
+  margin-bottom: 8px;
+}
+.th23 {
+  width: 320px;
+  height: 118px;
+  margin-bottom: 8px;
+}
+.th24 {
+  width: 320px;
+  height: 105px;
+  margin-bottom: 8px;
+}
+.th25 {
+  width: 320px;
+  height: 94px;
+  margin-bottom: 8px;
+}
+.th26 {
+  width: 320px;
+  height: 84px;
+  margin-bottom: 8px;
+}
+.th27 {
+  width: 320px;
+  height: 75px;
+  margin-bottom: 8px;
+}
+.th28 {
+  width: 320px;
+  height: 67px;
+  margin-bottom: 8px;
+}
 .gone2 {{
   width: 0px;
   height: 0px;
