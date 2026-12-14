@@ -11,7 +11,7 @@ setup = r'''
 // holds the Muse web session and speaks the private web protocol.
 // Screens: list -> history -> compose (voice) -> waiting.
 // Gestures: swipe up/down = move/scroll, tap (Enter) = open/voice/send,
-// BACK = back / reload-then-exit on the list screen. build muse-b13.
+// BACK = back / reload-then-exit on the list screen. build muse-b14.
 const BASE = 'http://100.124.235.107:18766';
 const TOKEN = 'gchat-4c1d9a72';
 const ROWS = 12;
@@ -19,8 +19,8 @@ const EVENTS = 30;
 
 export default {
   data: {
-    build: 'muse-b13',
-    head: 'Muse muse-b13',
+    build: 'muse-b14',
+    head: 'Muse muse-b14',
     status: '起動中…',
     hint: '',
     svTop: 0,
@@ -316,7 +316,7 @@ __DATA_SLOTS__
     try {
       const ctx = wx.media.createCameraContext();
       const photo = await ctx.takePhoto({
-        quality: 'high', mode: 'default', enableSystemPreview: true
+        quality: 'low', mode: 'default', enableSystemPreview: true
       });
       this._photo = {
         data_base64: wx.arrayBufferToBase64(photo.data),
