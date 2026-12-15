@@ -80,3 +80,10 @@ Builds:
   via /fs/read, cached) into img.w/h; page picks
   nearest of 29 aspect boxes (ar 0.2-4.8, fit
   320x360). Panorama verified OK by user.
+- Notification suppression (2026-12-15, DEVICE-
+  VERIFIED): holding POST /chat/subscribe
+  {session_id} on a separate muse-web client
+  connection suppresses iPhone push for that
+  chat's replies. Server ensureSubscribe(chat)
+  on /history and /send, one chat at a time,
+  reconnect on switch. Reply TTS can stay ON.
