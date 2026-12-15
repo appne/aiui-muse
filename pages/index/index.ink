@@ -10,7 +10,7 @@
 // holds the Muse web session and speaks the private web protocol.
 // Screens: list -> history -> compose (voice) -> waiting.
 // Gestures: swipe up/down = move/scroll, tap (Enter) = open/voice/send,
-// BACK = back / reload-then-exit on the list screen. build muse-b23.
+// BACK = back / reload-then-exit on the list screen. build muse-b31.
 const BASE = 'http://100.124.235.107:18766';
 const TOKEN = 'gchat-4c1d9a72';
 const ROWS = 12;
@@ -19,11 +19,12 @@ const EVENTS = 30;
 
 export default {
   data: {
-    build: 'muse-b23',
-    head: 'Muse muse-b23',
+    build: 'muse-b31',
+    head: 'Muse muse-b31',
     status: '起動中…',
     hint: '',
     svTop: 0,
+    svAnchor: '',
     ovCls: 'ov gone3',
     ovT1: '',
     ovT2: '',
@@ -141,12 +142,17 @@ export default {
     });
   },
   renderList() {
-    const rows = this._chats.slice(0, ROWS - 1).map((c, i) => {
+    const rows = this._chats.slice(0, ROWS - 2).map((c, i) => {
       const mark = i === this._sel ? '> ' : '  ';
       const unread = c.unread > 0 ? ' (' + c.unread + ')' : '';
       return { text: mark + c.title + unread, cls: i === this._sel ? 'row sel' : 'row' };
     });
-    const ti = Math.min(this._chats.length, ROWS - 1);
+    const ri = Math.min(this._chats.length, ROWS - 2);
+    rows.push({
+      text: (ri === this._sel ? '> ' : '  ') + 'リロード',
+      cls: ri === this._sel ? 'row sel' : 'row'
+    });
+    const ti = ri + 1;
     rows.push({
       text: (ti === this._sel ? '> ' : '  ') + '返信読み上げ: ' + (this._ttsOn ? 'ON' : 'OFF'),
       cls: ti === this._sel ? 'row sel' : 'row'
@@ -154,7 +160,7 @@ export default {
     this.renderRows(rows);
     this.sd({
       status: this._chats.length + '件',
-      hint: 'スワイプ選択 / タップで開く / BACK再読込'
+      hint: 'スワイプ選択 / タップで開く / BACK終了'
     });
   },
   renderRows(rows) {
@@ -250,7 +256,6 @@ export default {
       }
       const who = ev.role === 'user' ? '自分' : (ev.role === 'assistant' ? 'Muse' : ev.role);
       let text = String(ev.text || '');
-      if (text.length > 800) text = text.slice(0, 800) + '…';
       const mine = ev.role === 'user';
       patch['M' + i] = this.fmtTime(ev.at) + ' ' + who;
       patch['M' + i + 'c'] = mine ? 'meta mine' : 'meta';
@@ -279,9 +284,14 @@ export default {
       // half-width 1; ~52 units fit the 436px / 16px line. The old
       // chars/26 estimate overshot the real height by ~4 swipes, so
       // the internal scroll position sat far below the visible bottom.
-      let units = 0;
-      for (let k = 0; k < text.length; k++) units += text.charCodeAt(k) > 0x2e7f ? 2 : 1;
-      estH += 16 + Math.max(1, Math.ceil(units / 52)) * 20 + 8 + (ev.img ? (ev._th || 288) : 0);
+      ev._top = estH;
+      let lines = 0;
+      for (const part of text.split('\n')) {
+        let units = 0;
+        for (let k = 0; k < part.length; k++) units += part.charCodeAt(k) > 0x2e7f ? 2 : 1;
+        lines += Math.max(1, Math.ceil(units / 54));
+      }
+      estH += 16 + lines * 20 + 8 + (ev.img ? (ev._th || 288) : 0);
     }
     this._svMax = Math.max(0, estH - 300);
     if (scrollBottom) patch.svTop = this._svMax;
@@ -293,6 +303,24 @@ export default {
   sd(patch) {
     if (patch && typeof patch.svTop === 'number') this._svTop = patch.svTop;
     this.setData(patch);
+  },
+  // Double swipe: ArrowUp -> top of current message,
+  // ArrowDown -> top of next message.
+  jumpMessage(dir, baseTop) {
+    const base = typeof baseTop === 'number' ? baseTop : this._svTop;
+    const tops = this._events.map(ev => ev._top || 0);
+    let target = null;
+    let idx = 0;
+    if (dir < 0) {
+      tops.forEach((t, i) => { if (t <= base + 30) { target = t; idx = i; } });
+      if (target === null) { target = 0; idx = 0; }
+      // Already at this message's top: go to the previous one.
+      if (idx > 0 && base - tops[idx] < 40) { idx--; target = tops[idx]; }
+    } else {
+      for (let i = 0; i < tops.length; i++) if (tops[i] > base + 10) { target = tops[i]; idx = i; break; }
+      if (target === null) { target = this._svMax || 0; idx = tops.length - 1; }
+    }
+    this.sd({ svTop: Math.min(this._svMax || 0, Math.max(0, target)), svAnchor: 'M' + idx });
   },
   scrollBy(dy) {
     const max = this._svMax || 0;
@@ -513,21 +541,27 @@ export default {
         this.loadChats();
         return;
       }
-      // list: first BACK reloads, second within 3 s passes through (exit)
-      if (Date.now() - this._lastBackAt < 3000) return;
-      event.preventDefault();
-      this._lastBackAt = Date.now();
-      this.loadChats();
+      // list: BACK passes through (exit); reload is a menu row
       return;
     }
     if (code === 'ArrowDown' || code === 'ArrowUp') {
       event.preventDefault();
       const dir = code === 'ArrowDown' ? 1 : -1;
       if (this._screen === 'list' && this._chats.length) {
-        this._sel = Math.min(Math.min(this._chats.length, ROWS - 1), Math.max(0, this._sel + dir));
+        this._sel = Math.min(Math.min(this._chats.length, ROWS - 2) + 1, Math.max(0, this._sel + dir));
         this.renderList();
       } else if (this._screen === 'history') {
-        this.scrollBy(dir * 280);
+        const now = Date.now();
+        const dbl = this._lastSwipeDir === dir && now - (this._lastSwipeAt || 0) < 600;
+        if (dbl) {
+          this.jumpMessage(dir, this._swipeBaseTop);
+          this._lastSwipeDir = 0;
+        } else {
+          this._swipeBaseTop = this._svTop;
+          this._lastSwipeDir = dir;
+          this._lastSwipeAt = now;
+          this.scrollBy(dir * 280);
+        }
       } else if (this._screen === 'compose') {
         if (code === 'ArrowUp') this.cyclePhotoSel();
         else this.listen();
@@ -537,7 +571,11 @@ export default {
     if (code === 'Enter') {
       event.preventDefault();
       if (this._screen === 'list') {
-        if (this._sel >= Math.min(this._chats.length, ROWS - 1)) {
+        if (this._sel === Math.min(this._chats.length, ROWS - 2)) {
+          this.loadChats();
+          return;
+        }
+        if (this._sel > Math.min(this._chats.length, ROWS - 2)) {
           this._ttsOn = !this._ttsOn;
           try {
             if (typeof wx !== 'undefined' && wx.setStorage) {
@@ -562,7 +600,7 @@ export default {
 
 <page>
   <view class="container">
-    <scroll-view class="sv" scroll-y="true" scroll-top="{{ svTop }}">
+    <scroll-view class="sv" scroll-y="true" scroll-top="{{ svTop }}" scroll-into-view="{{ svAnchor }}">
     <text class="head">{{ head }}</text>
     <text class="status">{{ status }}</text>
     <text class="{{ R0c }}">{{ R0 }}</text>
@@ -577,94 +615,94 @@ export default {
     <text class="{{ R9c }}">{{ R9 }}</text>
     <text class="{{ R10c }}">{{ R10 }}</text>
     <text class="{{ R11c }}">{{ R11 }}</text>
-    <text class="{{ M0c }}">{{ M0 }}</text>
+    <text id="M0" class="{{ M0c }}">{{ M0 }}</text>
     <text class="{{ E0c }}">{{ E0 }}</text>
     <image class="{{ I0c }}" src="{{ I0 }}" />
-    <text class="{{ M1c }}">{{ M1 }}</text>
+    <text id="M1" class="{{ M1c }}">{{ M1 }}</text>
     <text class="{{ E1c }}">{{ E1 }}</text>
     <image class="{{ I1c }}" src="{{ I1 }}" />
-    <text class="{{ M2c }}">{{ M2 }}</text>
+    <text id="M2" class="{{ M2c }}">{{ M2 }}</text>
     <text class="{{ E2c }}">{{ E2 }}</text>
     <image class="{{ I2c }}" src="{{ I2 }}" />
-    <text class="{{ M3c }}">{{ M3 }}</text>
+    <text id="M3" class="{{ M3c }}">{{ M3 }}</text>
     <text class="{{ E3c }}">{{ E3 }}</text>
     <image class="{{ I3c }}" src="{{ I3 }}" />
-    <text class="{{ M4c }}">{{ M4 }}</text>
+    <text id="M4" class="{{ M4c }}">{{ M4 }}</text>
     <text class="{{ E4c }}">{{ E4 }}</text>
     <image class="{{ I4c }}" src="{{ I4 }}" />
-    <text class="{{ M5c }}">{{ M5 }}</text>
+    <text id="M5" class="{{ M5c }}">{{ M5 }}</text>
     <text class="{{ E5c }}">{{ E5 }}</text>
     <image class="{{ I5c }}" src="{{ I5 }}" />
-    <text class="{{ M6c }}">{{ M6 }}</text>
+    <text id="M6" class="{{ M6c }}">{{ M6 }}</text>
     <text class="{{ E6c }}">{{ E6 }}</text>
     <image class="{{ I6c }}" src="{{ I6 }}" />
-    <text class="{{ M7c }}">{{ M7 }}</text>
+    <text id="M7" class="{{ M7c }}">{{ M7 }}</text>
     <text class="{{ E7c }}">{{ E7 }}</text>
     <image class="{{ I7c }}" src="{{ I7 }}" />
-    <text class="{{ M8c }}">{{ M8 }}</text>
+    <text id="M8" class="{{ M8c }}">{{ M8 }}</text>
     <text class="{{ E8c }}">{{ E8 }}</text>
     <image class="{{ I8c }}" src="{{ I8 }}" />
-    <text class="{{ M9c }}">{{ M9 }}</text>
+    <text id="M9" class="{{ M9c }}">{{ M9 }}</text>
     <text class="{{ E9c }}">{{ E9 }}</text>
     <image class="{{ I9c }}" src="{{ I9 }}" />
-    <text class="{{ M10c }}">{{ M10 }}</text>
+    <text id="M10" class="{{ M10c }}">{{ M10 }}</text>
     <text class="{{ E10c }}">{{ E10 }}</text>
     <image class="{{ I10c }}" src="{{ I10 }}" />
-    <text class="{{ M11c }}">{{ M11 }}</text>
+    <text id="M11" class="{{ M11c }}">{{ M11 }}</text>
     <text class="{{ E11c }}">{{ E11 }}</text>
     <image class="{{ I11c }}" src="{{ I11 }}" />
-    <text class="{{ M12c }}">{{ M12 }}</text>
+    <text id="M12" class="{{ M12c }}">{{ M12 }}</text>
     <text class="{{ E12c }}">{{ E12 }}</text>
     <image class="{{ I12c }}" src="{{ I12 }}" />
-    <text class="{{ M13c }}">{{ M13 }}</text>
+    <text id="M13" class="{{ M13c }}">{{ M13 }}</text>
     <text class="{{ E13c }}">{{ E13 }}</text>
     <image class="{{ I13c }}" src="{{ I13 }}" />
-    <text class="{{ M14c }}">{{ M14 }}</text>
+    <text id="M14" class="{{ M14c }}">{{ M14 }}</text>
     <text class="{{ E14c }}">{{ E14 }}</text>
     <image class="{{ I14c }}" src="{{ I14 }}" />
-    <text class="{{ M15c }}">{{ M15 }}</text>
+    <text id="M15" class="{{ M15c }}">{{ M15 }}</text>
     <text class="{{ E15c }}">{{ E15 }}</text>
     <image class="{{ I15c }}" src="{{ I15 }}" />
-    <text class="{{ M16c }}">{{ M16 }}</text>
+    <text id="M16" class="{{ M16c }}">{{ M16 }}</text>
     <text class="{{ E16c }}">{{ E16 }}</text>
     <image class="{{ I16c }}" src="{{ I16 }}" />
-    <text class="{{ M17c }}">{{ M17 }}</text>
+    <text id="M17" class="{{ M17c }}">{{ M17 }}</text>
     <text class="{{ E17c }}">{{ E17 }}</text>
     <image class="{{ I17c }}" src="{{ I17 }}" />
-    <text class="{{ M18c }}">{{ M18 }}</text>
+    <text id="M18" class="{{ M18c }}">{{ M18 }}</text>
     <text class="{{ E18c }}">{{ E18 }}</text>
     <image class="{{ I18c }}" src="{{ I18 }}" />
-    <text class="{{ M19c }}">{{ M19 }}</text>
+    <text id="M19" class="{{ M19c }}">{{ M19 }}</text>
     <text class="{{ E19c }}">{{ E19 }}</text>
     <image class="{{ I19c }}" src="{{ I19 }}" />
-    <text class="{{ M20c }}">{{ M20 }}</text>
+    <text id="M20" class="{{ M20c }}">{{ M20 }}</text>
     <text class="{{ E20c }}">{{ E20 }}</text>
     <image class="{{ I20c }}" src="{{ I20 }}" />
-    <text class="{{ M21c }}">{{ M21 }}</text>
+    <text id="M21" class="{{ M21c }}">{{ M21 }}</text>
     <text class="{{ E21c }}">{{ E21 }}</text>
     <image class="{{ I21c }}" src="{{ I21 }}" />
-    <text class="{{ M22c }}">{{ M22 }}</text>
+    <text id="M22" class="{{ M22c }}">{{ M22 }}</text>
     <text class="{{ E22c }}">{{ E22 }}</text>
     <image class="{{ I22c }}" src="{{ I22 }}" />
-    <text class="{{ M23c }}">{{ M23 }}</text>
+    <text id="M23" class="{{ M23c }}">{{ M23 }}</text>
     <text class="{{ E23c }}">{{ E23 }}</text>
     <image class="{{ I23c }}" src="{{ I23 }}" />
-    <text class="{{ M24c }}">{{ M24 }}</text>
+    <text id="M24" class="{{ M24c }}">{{ M24 }}</text>
     <text class="{{ E24c }}">{{ E24 }}</text>
     <image class="{{ I24c }}" src="{{ I24 }}" />
-    <text class="{{ M25c }}">{{ M25 }}</text>
+    <text id="M25" class="{{ M25c }}">{{ M25 }}</text>
     <text class="{{ E25c }}">{{ E25 }}</text>
     <image class="{{ I25c }}" src="{{ I25 }}" />
-    <text class="{{ M26c }}">{{ M26 }}</text>
+    <text id="M26" class="{{ M26c }}">{{ M26 }}</text>
     <text class="{{ E26c }}">{{ E26 }}</text>
     <image class="{{ I26c }}" src="{{ I26 }}" />
-    <text class="{{ M27c }}">{{ M27 }}</text>
+    <text id="M27" class="{{ M27c }}">{{ M27 }}</text>
     <text class="{{ E27c }}">{{ E27 }}</text>
     <image class="{{ I27c }}" src="{{ I27 }}" />
-    <text class="{{ M28c }}">{{ M28 }}</text>
+    <text id="M28" class="{{ M28c }}">{{ M28 }}</text>
     <text class="{{ E28c }}">{{ E28 }}</text>
     <image class="{{ I28c }}" src="{{ I28 }}" />
-    <text class="{{ M29c }}">{{ M29 }}</text>
+    <text id="M29" class="{{ M29c }}">{{ M29 }}</text>
     <text class="{{ E29c }}">{{ E29 }}</text>
     <image class="{{ I29c }}" src="{{ I29 }}" />
     <text class="hint">{{ hint }}</text>

@@ -11,7 +11,7 @@ setup = r'''
 // holds the Muse web session and speaks the private web protocol.
 // Screens: list -> history -> compose (voice) -> waiting.
 // Gestures: swipe up/down = move/scroll, tap (Enter) = open/voice/send,
-// BACK = back / reload-then-exit on the list screen. build muse-b23.
+// BACK = back / reload-then-exit on the list screen. build muse-b31.
 const BASE = 'http://100.124.235.107:18766';
 const TOKEN = 'gchat-4c1d9a72';
 const ROWS = 12;
@@ -20,11 +20,12 @@ const EVENTS = 30;
 
 export default {
   data: {
-    build: 'muse-b23',
-    head: 'Muse muse-b23',
+    build: 'muse-b31',
+    head: 'Muse muse-b31',
     status: '起動中…',
     hint: '',
     svTop: 0,
+    svAnchor: '',
     ovCls: 'ov gone3',
     ovT1: '',
     ovT2: '',
@@ -101,12 +102,17 @@ __DATA_SLOTS__
     });
   },
   renderList() {
-    const rows = this._chats.slice(0, ROWS - 1).map((c, i) => {
+    const rows = this._chats.slice(0, ROWS - 2).map((c, i) => {
       const mark = i === this._sel ? '> ' : '  ';
       const unread = c.unread > 0 ? ' (' + c.unread + ')' : '';
       return { text: mark + c.title + unread, cls: i === this._sel ? 'row sel' : 'row' };
     });
-    const ti = Math.min(this._chats.length, ROWS - 1);
+    const ri = Math.min(this._chats.length, ROWS - 2);
+    rows.push({
+      text: (ri === this._sel ? '> ' : '  ') + 'リロード',
+      cls: ri === this._sel ? 'row sel' : 'row'
+    });
+    const ti = ri + 1;
     rows.push({
       text: (ti === this._sel ? '> ' : '  ') + '返信読み上げ: ' + (this._ttsOn ? 'ON' : 'OFF'),
       cls: ti === this._sel ? 'row sel' : 'row'
@@ -114,7 +120,7 @@ __DATA_SLOTS__
     this.renderRows(rows);
     this.sd({
       status: this._chats.length + '件',
-      hint: 'スワイプ選択 / タップで開く / BACK再読込'
+      hint: 'スワイプ選択 / タップで開く / BACK終了'
     });
   },
   renderRows(rows) {
@@ -210,7 +216,6 @@ __DATA_SLOTS__
       }
       const who = ev.role === 'user' ? '自分' : (ev.role === 'assistant' ? 'Muse' : ev.role);
       let text = String(ev.text || '');
-      if (text.length > 800) text = text.slice(0, 800) + '…';
       const mine = ev.role === 'user';
       patch['M' + i] = this.fmtTime(ev.at) + ' ' + who;
       patch['M' + i + 'c'] = mine ? 'meta mine' : 'meta';
@@ -239,9 +244,14 @@ __DATA_SLOTS__
       // half-width 1; ~52 units fit the 436px / 16px line. The old
       // chars/26 estimate overshot the real height by ~4 swipes, so
       // the internal scroll position sat far below the visible bottom.
-      let units = 0;
-      for (let k = 0; k < text.length; k++) units += text.charCodeAt(k) > 0x2e7f ? 2 : 1;
-      estH += 16 + Math.max(1, Math.ceil(units / 52)) * 20 + 8 + (ev.img ? (ev._th || 288) : 0);
+      ev._top = estH;
+      let lines = 0;
+      for (const part of text.split('\n')) {
+        let units = 0;
+        for (let k = 0; k < part.length; k++) units += part.charCodeAt(k) > 0x2e7f ? 2 : 1;
+        lines += Math.max(1, Math.ceil(units / 54));
+      }
+      estH += 16 + lines * 20 + 8 + (ev.img ? (ev._th || 288) : 0);
     }
     this._svMax = Math.max(0, estH - 300);
     if (scrollBottom) patch.svTop = this._svMax;
@@ -253,6 +263,24 @@ __DATA_SLOTS__
   sd(patch) {
     if (patch && typeof patch.svTop === 'number') this._svTop = patch.svTop;
     this.setData(patch);
+  },
+  // Double swipe: ArrowUp -> top of current message,
+  // ArrowDown -> top of next message.
+  jumpMessage(dir, baseTop) {
+    const base = typeof baseTop === 'number' ? baseTop : this._svTop;
+    const tops = this._events.map(ev => ev._top || 0);
+    let target = null;
+    let idx = 0;
+    if (dir < 0) {
+      tops.forEach((t, i) => { if (t <= base + 30) { target = t; idx = i; } });
+      if (target === null) { target = 0; idx = 0; }
+      // Already at this message's top: go to the previous one.
+      if (idx > 0 && base - tops[idx] < 40) { idx--; target = tops[idx]; }
+    } else {
+      for (let i = 0; i < tops.length; i++) if (tops[i] > base + 10) { target = tops[i]; idx = i; break; }
+      if (target === null) { target = this._svMax || 0; idx = tops.length - 1; }
+    }
+    this.sd({ svTop: Math.min(this._svMax || 0, Math.max(0, target)), svAnchor: 'M' + idx });
   },
   scrollBy(dy) {
     const max = this._svMax || 0;
@@ -473,21 +501,27 @@ __DATA_SLOTS__
         this.loadChats();
         return;
       }
-      // list: first BACK reloads, second within 3 s passes through (exit)
-      if (Date.now() - this._lastBackAt < 3000) return;
-      event.preventDefault();
-      this._lastBackAt = Date.now();
-      this.loadChats();
+      // list: BACK passes through (exit); reload is a menu row
       return;
     }
     if (code === 'ArrowDown' || code === 'ArrowUp') {
       event.preventDefault();
       const dir = code === 'ArrowDown' ? 1 : -1;
       if (this._screen === 'list' && this._chats.length) {
-        this._sel = Math.min(Math.min(this._chats.length, ROWS - 1), Math.max(0, this._sel + dir));
+        this._sel = Math.min(Math.min(this._chats.length, ROWS - 2) + 1, Math.max(0, this._sel + dir));
         this.renderList();
       } else if (this._screen === 'history') {
-        this.scrollBy(dir * 280);
+        const now = Date.now();
+        const dbl = this._lastSwipeDir === dir && now - (this._lastSwipeAt || 0) < 600;
+        if (dbl) {
+          this.jumpMessage(dir, this._swipeBaseTop);
+          this._lastSwipeDir = 0;
+        } else {
+          this._swipeBaseTop = this._svTop;
+          this._lastSwipeDir = dir;
+          this._lastSwipeAt = now;
+          this.scrollBy(dir * 280);
+        }
       } else if (this._screen === 'compose') {
         if (code === 'ArrowUp') this.cyclePhotoSel();
         else this.listen();
@@ -497,7 +531,11 @@ __DATA_SLOTS__
     if (code === 'Enter') {
       event.preventDefault();
       if (this._screen === 'list') {
-        if (this._sel >= Math.min(this._chats.length, ROWS - 1)) {
+        if (this._sel === Math.min(this._chats.length, ROWS - 2)) {
+          this.loadChats();
+          return;
+        }
+        if (this._sel > Math.min(this._chats.length, ROWS - 2)) {
           this._ttsOn = !this._ttsOn;
           try {
             if (typeof wx !== 'undefined' && wx.setStorage) {
@@ -530,7 +568,7 @@ setup = setup.replace('__DATA_SLOTS__', '\n'.join(data_slots))
 template_rows = '\n'.join(
     f'    <text class="{{{{ R{i}c }}}}">{{{{ R{i} }}}}</text>' for i in range(ROWS))
 template_events = '\n'.join(
-    f'    <text class="{{{{ M{i}c }}}}">{{{{ M{i} }}}}</text>\n'
+    f'    <text id="M{i}" class="{{{{ M{i}c }}}}">{{{{ M{i} }}}}</text>\n'
     f'    <text class="{{{{ E{i}c }}}}">{{{{ E{i} }}}}</text>\n'
     f'    <image class="{{{{ I{i}c }}}}" src="{{{{ I{i} }}}}" />' for i in range(EVENTS))
 
@@ -544,7 +582,7 @@ ink = f'''<script def>
 
 <page>
   <view class="container">
-    <scroll-view class="sv" scroll-y="true" scroll-top="{{{{ svTop }}}}">
+    <scroll-view class="sv" scroll-y="true" scroll-top="{{{{ svTop }}}}" scroll-into-view="{{{{ svAnchor }}}}">
     <text class="head">{{{{ head }}}}</text>
     <text class="status">{{{{ status }}}}</text>
 {template_rows}

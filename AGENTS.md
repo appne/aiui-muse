@@ -119,3 +119,12 @@ Builds:
   later glasses sends notified again despite held
   subscription; PC-typed messages do not notify.
   /chat/poke via tunnel = HTTP 404.
+- muse-b24..b31 (2026-12-15, DEVICE-VERIFIED):
+  list BACK exits (reload menu row above TTS row);
+  history full text, server byte budget 60 KB
+  dropping oldest events (電脳瓦版 6 events 57 KB);
+  double-swipe message jump via id anchors +
+  scroll-into-view (WORKS on ink scroll-view),
+  up = top of message containing top line (or
+  previous if already there), down = next message.
+  Occasional odd jumps remain; user accepted.
