@@ -10,7 +10,7 @@
 // holds the Muse web session and speaks the private web protocol.
 // Screens: list -> history -> compose (voice) -> waiting.
 // Gestures: swipe up/down = move/scroll, tap (Enter) = open/voice/send,
-// BACK = back / reload-then-exit on the list screen. build muse-b20.
+// BACK = back / reload-then-exit on the list screen. build muse-b21.
 const BASE = 'http://100.124.235.107:18766';
 const TOKEN = 'gchat-4c1d9a72';
 const ROWS = 12;
@@ -19,8 +19,8 @@ const EVENTS = 30;
 
 export default {
   data: {
-    build: 'muse-b20',
-    head: 'Muse muse-b20',
+    build: 'muse-b21',
+    head: 'Muse muse-b21',
     status: '起動中…',
     hint: '',
     svTop: 0,
@@ -415,11 +415,37 @@ export default {
     this.req('/send', 'POST', { chat: this._chat.id, text: text, image: this._photo || undefined }, () => {
       this._photo = null;
       this.sd({ status: '送信済み — 返信待ち…' });
-      this.pollReply(beforeSeq, 0);
+      this.waitReply(beforeSeq, 0);
     }, (err) => {
       this._screen = 'compose';
       this.showOv('送信NG: ' + err, 'タップで再送 / BACKで取消');
     });
+  },
+  // Long-poll: server holds /wait until the subscribe stream
+  // reports a new message, so the reply shows immediately.
+  waitReply(beforeSeq, n) {
+    if (this._screen !== 'waiting') return;
+    if (n > 7) {
+      this._screen = 'history';
+      this.loadHistory(true);
+      this.sd({ status: '返信待ちタイムアウト（3分）' });
+      return;
+    }
+    this.req('/wait?chat=' + encodeURIComponent(this._chat.id) + '&after=' + beforeSeq, 'GET', null, (d) => {
+      if (this._screen !== 'waiting') return;
+      const events = d.events || [];
+      const fresh = events.filter(ev => ev.seq > beforeSeq && ev.role === 'assistant');
+      if (fresh.length) {
+        this._events = events;
+        this._lastSeq = events.length ? events[events.length - 1].seq : beforeSeq;
+        this._screen = 'history';
+        this.renderHistory(true);
+        this.speak(String(fresh[fresh.length - 1].text || ''));
+      } else {
+        this.sd({ status: '返信待ち…' });
+        this.waitReply(beforeSeq, n + 1);
+      }
+    }, () => { this.pollReply(beforeSeq, 0); });
   },
   pollReply(beforeSeq, n) {
     if (this._screen !== 'waiting') return;

@@ -87,3 +87,23 @@ Builds:
   chat's replies. Server ensureSubscribe(chat)
   on /history and /send, one chat at a time,
   reconnect on switch. Reply TTS can stay ON.
+  Caveat same morning: test messages to OTHER
+  chats (main, ring-memo) also produced no
+  iPhone push / unread badge, even after a
+  restart dropped the subscription; cause
+  unisolated (account-wide presence? unread /
+  rate logic?). Server now auto-releases the
+  subscription after 3 min without glasses
+  activity. User cleared all unread ~09:11 JST
+  and chose wait-and-see: if notifications
+  still do not arrive on later natural events,
+  revisit together; do not re-debug unprompted.
+- muse-b21 (2026-12-15, DEVICE-VERIFIED): reply
+  wait via server /wait long-poll driven by
+  /chat/subscribe stream events (message.user/
+  assistant -> history refresh + notify waiters).
+  Subscribe stream is NDJSON: agent.status
+  (activity_text), task.status, approvals.snapshot,
+  sessions.updated, message.*. User: noticeably
+  faster, not dramatic. Remaining latency is
+  generation + history fetch.
