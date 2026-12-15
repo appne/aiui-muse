@@ -4,6 +4,7 @@ import os
 
 ROWS = 12
 EVENTS = 30
+LINES = 600
 
 setup = r'''
 // aiui-muse: Muse chat viewer + voice sender for Rokid Glasses.
@@ -11,17 +12,18 @@ setup = r'''
 // holds the Muse web session and speaks the private web protocol.
 // Screens: list -> history -> compose (voice) -> waiting.
 // Gestures: swipe up/down = move/scroll, tap (Enter) = open/voice/send,
-// BACK = back / reload-then-exit on the list screen. build muse-b31.
+// BACK = back / reload-then-exit on the list screen. build muse-b37.
 const BASE = 'http://100.124.235.107:18766';
 const TOKEN = 'gchat-4c1d9a72';
 const ROWS = 12;
 const THUMB_BOXES = [[0.2,72,360],[0.224,81,360],[0.251,90,359],[0.281,101,359],[0.315,113,359],[0.352,127,360],[0.395,142,360],[0.442,159,360],[0.495,178,359],[0.555,200,360],[0.621,224,360],[0.696,250,359],[0.779,281,360],[0.873,314,360],[0.977,320,327],[1.095,320,292],[1.226,320,261],[1.373,320,233],[1.538,320,208],[1.723,320,186],[1.929,320,166],[2.161,320,148],[2.42,320,132],[2.71,320,118],[3.036,320,105],[3.4,320,94],[3.808,320,84],[4.265,320,75],[4.777,320,67]];
 const EVENTS = 30;
+const LINES = 600;
 
 export default {
   data: {
-    build: 'muse-b31',
-    head: 'Muse muse-b31',
+    build: 'muse-b37',
+    head: 'Muse muse-b37',
     status: '起動中…',
     hint: '',
     svTop: 0,
@@ -129,11 +131,9 @@ __DATA_SLOTS__
       patch['R' + i] = rows[i] ? rows[i].text : '';
       patch['R' + i + 'c'] = rows[i] ? rows[i].cls : 'row gone';
     }
-    for (let i = 0; i < EVENTS; i++) {
-      patch['M' + i] = '';
-      patch['M' + i + 'c'] = 'meta gone';
-      patch['E' + i] = '';
-      patch['E' + i + 'c'] = 'ev gone';
+    for (let i = 0; i < LINES; i++) {
+      patch['L' + i] = '';
+      patch['L' + i + 'c'] = 'ev gone';
       patch['I' + i] = '';
       patch['I' + i + 'c'] = 'thumb gone2';
     }
@@ -198,33 +198,49 @@ __DATA_SLOTS__
   },
   renderHistory(scrollBottom) {
     const patch = {};
-    let estH = 60;
     for (let i = 0; i < ROWS; i++) {
       patch['R' + i] = '';
       patch['R' + i + 'c'] = 'row gone';
     }
-    for (let i = 0; i < EVENTS; i++) {
-      const ev = this._events[i];
-      if (!ev) {
-        patch['M' + i] = '';
-        patch['M' + i + 'c'] = 'meta gone';
-        patch['E' + i] = '';
-        patch['E' + i + 'c'] = 'ev gone';
-        patch['I' + i] = '';
-        patch['I' + i + 'c'] = 'thumb gone2';
-        continue;
-      }
+    // Flatten events into display lines with markdown-ish classes:
+    // headings larger/bold, bold lines bold, lists indented.
+    const lines = [];
+    let estH = 60;
+    for (const ev of this._events) {
       const who = ev.role === 'user' ? '自分' : (ev.role === 'assistant' ? 'Muse' : ev.role);
-      let text = String(ev.text || '');
       const mine = ev.role === 'user';
-      patch['M' + i] = this.fmtTime(ev.at) + ' ' + who;
-      patch['M' + i + 'c'] = mine ? 'meta mine' : 'meta';
-      patch['E' + i] = text;
-      patch['E' + i + 'c'] = mine ? 'ev mine' : 'ev';
+      ev._top = estH;
+      ev._anchor = 'L' + lines.length;
+      lines.push({ text: this.fmtTime(ev.at) + ' ' + who, cls: mine ? 'meta mine' : 'meta' });
+      estH += 16;
+      const body = String(ev.text || '');
+      for (const raw of body.split('\n')) {
+        let t = raw;
+        let cls = mine ? 'ev mine' : 'ev';
+        let lh = 20;
+        const hm = t.match(/^(#{1,3})\s+(.*)$/);
+        if (hm) {
+          t = hm[2];
+          cls = hm[1].length === 1 ? 'h1' : 'h2';
+          lh = hm[1].length === 1 ? 28 : 24;
+        } else if (/^\s*[-*]\s+/.test(t)) {
+          t = '・' + t.replace(/^\s*[-*]\s+/, '');
+          cls = mine ? 'li mine' : 'li';
+        } else if (/^\*\*[^*]+\*\*:?$/.test(t.trim())) {
+          cls = mine ? 'bold mine' : 'bold';
+        }
+        t = t.replace(/\*\*([^*]+)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1');
+        const prev = lines[lines.length - 1];
+        if (prev && prev.cls === cls && (cls === 'ev' || cls === 'ev mine')) {
+          prev.text += '\n' + t;
+        } else {
+          lines.push({ text: t, cls: cls });
+        }
+        let units = 0;
+        for (let k = 0; k < t.length; k++) units += t.charCodeAt(k) > 0x2e7f ? 2 : 1;
+        estH += Math.max(1, Math.ceil(units / 54)) * lh;
+      }
       if (ev.img && ev.img.path) {
-        patch['I' + i] = BASE + '/thumb?token=' + TOKEN
-          + '&mime=' + encodeURIComponent(ev.img.mime || 'image/webp')
-          + '&path=' + encodeURIComponent(ev.img.path);
         let bi = 13;
         if (ev.img.w && ev.img.h) {
           const ar = ev.img.w / ev.img.h;
@@ -234,26 +250,33 @@ __DATA_SLOTS__
             if (d < best) { best = d; bi = b; }
           }
         }
-        patch['I' + i + 'c'] = 'th' + bi;
-        ev._th = THUMB_BOXES[bi][2] + 8;
+        lines.push({ img: BASE + '/thumb?token=' + TOKEN
+          + '&mime=' + encodeURIComponent(ev.img.mime || 'image/webp')
+          + '&path=' + encodeURIComponent(ev.img.path), cls: 'th' + bi });
+        estH += THUMB_BOXES[bi][2] + 8;
+      }
+      estH += 8;
+    }
+    for (let i = 0; i < LINES; i++) {
+      const ln = lines[i];
+      if (!ln) {
+        patch['L' + i] = '';
+        patch['L' + i + 'c'] = 'ev gone';
+        patch['I' + i] = '';
+        patch['I' + i + 'c'] = 'thumb gone2';
+      } else if (ln.img) {
+        patch['L' + i] = '';
+        patch['L' + i + 'c'] = 'ev gone';
+        patch['I' + i] = ln.img;
+        patch['I' + i + 'c'] = ln.cls;
       } else {
+        patch['L' + i] = ln.text;
+        patch['L' + i + 'c'] = ln.text ? ln.cls : 'ev blank';
         patch['I' + i] = '';
         patch['I' + i + 'c'] = 'thumb gone2';
       }
-      // Width-aware line estimate: full-width chars count 2 units,
-      // half-width 1; ~52 units fit the 436px / 16px line. The old
-      // chars/26 estimate overshot the real height by ~4 swipes, so
-      // the internal scroll position sat far below the visible bottom.
-      ev._top = estH;
-      let lines = 0;
-      for (const part of text.split('\n')) {
-        let units = 0;
-        for (let k = 0; k < part.length; k++) units += part.charCodeAt(k) > 0x2e7f ? 2 : 1;
-        lines += Math.max(1, Math.ceil(units / 54));
-      }
-      estH += 16 + lines * 20 + 8 + (ev.img ? (ev._th || 288) : 0);
     }
-    this._svMax = Math.max(0, estH - 300);
+    this._svMax = Math.max(0, estH + 600);
     if (scrollBottom) patch.svTop = this._svMax;
     this.sd(patch);
     if (this._screen === 'history') {
@@ -280,7 +303,7 @@ __DATA_SLOTS__
       for (let i = 0; i < tops.length; i++) if (tops[i] > base + 10) { target = tops[i]; idx = i; break; }
       if (target === null) { target = this._svMax || 0; idx = tops.length - 1; }
     }
-    this.sd({ svTop: Math.min(this._svMax || 0, Math.max(0, target)), svAnchor: 'M' + idx });
+    this.sd({ svTop: Math.min(this._svMax || 0, Math.max(0, target)), svAnchor: (this._events[idx] && this._events[idx]._anchor) || '' });
   },
   scrollBy(dy) {
     const max = this._svMax || 0;
@@ -561,16 +584,15 @@ __DATA_SLOTS__
 data_slots = []
 for i in range(ROWS):
     data_slots.append(f"    R{i}: '', R{i}c: 'row gone',")
-for i in range(EVENTS):
-    data_slots.append(f"    M{i}: '', M{i}c: 'meta gone', E{i}: '', E{i}c: 'ev gone', I{i}: '', I{i}c: 'thumb gone2',")
+for i in range(LINES):
+    data_slots.append(f"    L{i}: '', L{i}c: 'ev gone', I{i}: '', I{i}c: 'thumb gone2',")
 setup = setup.replace('__DATA_SLOTS__', '\n'.join(data_slots))
 
 template_rows = '\n'.join(
     f'    <text class="{{{{ R{i}c }}}}">{{{{ R{i} }}}}</text>' for i in range(ROWS))
 template_events = '\n'.join(
-    f'    <text id="M{i}" class="{{{{ M{i}c }}}}">{{{{ M{i} }}}}</text>\n'
-    f'    <text class="{{{{ E{i}c }}}}">{{{{ E{i} }}}}</text>\n'
-    f'    <image class="{{{{ I{i}c }}}}" src="{{{{ I{i} }}}}" />' for i in range(EVENTS))
+    f'    <text id="L{i}" class="{{{{ L{i}c }}}}">{{{{ L{i} }}}}</text>\n'
+    f'    <image class="{{{{ I{i}c }}}}" src="{{{{ I{i} }}}}" />' for i in range(LINES))
 
 ink = f'''<script def>
 {{
@@ -638,11 +660,45 @@ ink = f'''<script def>
   width: 436px;
 }}
 .ev {{
+  white-space: pre-wrap;
   color: #40FF5E;
   font-size: 16px;
   line-height: 20px;
   width: 436px;
   margin-bottom: 8px;
+}}
+.h1 {{
+  color: #B8FFC4;
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: bold;
+  width: 436px;
+}}
+.h2 {{
+  color: #B8FFC4;
+  font-size: 19px;
+  line-height: 24px;
+  font-weight: bold;
+  width: 436px;
+}}
+.bold {{
+  color: #B8FFC4;
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: bold;
+  width: 436px;
+}}
+.li {{
+  color: #40FF5E;
+  font-size: 16px;
+  line-height: 20px;
+  width: 420px;
+  margin-left: 16px;
+}}
+.blank {{
+  font-size: 8px;
+  line-height: 10px;
+  width: 436px;
 }}
 .mine {{
   color: #B8FFC4;

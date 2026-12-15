@@ -128,3 +128,11 @@ Builds:
   up = top of message containing top line (or
   previous if already there), down = next message.
   Occasional odd jumps remain; user accepted.
+- muse-b32..b37 (2026-12-15, DEVICE-VERIFIED):
+  white-space:pre-wrap makes newlines render;
+  markdown-ish lines (h1/h2/bold/list classes,
+  plain lines merged to limit element count,
+  LINES=600 slots); server byte budget 30 KB;
+  scroll max must overshoot estimate (+600) or
+  tail lines are unreachable. Digest readable
+  to the end on glasses.
