@@ -107,3 +107,15 @@ Builds:
   sessions.updated, message.*. User: noticeably
   faster, not dramatic. Remaining latency is
   generation + history fetch.
+- muse-b22/b23 (2026-12-15): waiting screen shows
+  agent.status activity_text; own message appears
+  immediately on activity updates. /wait must only
+  return events when an ASSISTANT message past
+  `after` exists (returning on own user message
+  burned wait iterations -> no TTS). Server /wait
+  fallback: 3 s history poll while waiting.
+  Notification suppression via subscribe is
+  UNRELIABLE: worked 2026-12-15 morning (web open),
+  later glasses sends notified again despite held
+  subscription; PC-typed messages do not notify.
+  /chat/poke via tunnel = HTTP 404.

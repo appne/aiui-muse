@@ -10,7 +10,7 @@
 // holds the Muse web session and speaks the private web protocol.
 // Screens: list -> history -> compose (voice) -> waiting.
 // Gestures: swipe up/down = move/scroll, tap (Enter) = open/voice/send,
-// BACK = back / reload-then-exit on the list screen. build muse-b21.
+// BACK = back / reload-then-exit on the list screen. build muse-b23.
 const BASE = 'http://100.124.235.107:18766';
 const TOKEN = 'gchat-4c1d9a72';
 const ROWS = 12;
@@ -19,8 +19,8 @@ const EVENTS = 30;
 
 export default {
   data: {
-    build: 'muse-b21',
-    head: 'Muse muse-b21',
+    build: 'muse-b23',
+    head: 'Muse muse-b23',
     status: '起動中…',
     hint: '',
     svTop: 0,
@@ -423,15 +423,15 @@ export default {
   },
   // Long-poll: server holds /wait until the subscribe stream
   // reports a new message, so the reply shows immediately.
-  waitReply(beforeSeq, n) {
+  waitReply(beforeSeq, n, act) {
     if (this._screen !== 'waiting') return;
-    if (n > 7) {
+    if (n > 40) {
       this._screen = 'history';
       this.loadHistory(true);
       this.sd({ status: '返信待ちタイムアウト（3分）' });
       return;
     }
-    this.req('/wait?chat=' + encodeURIComponent(this._chat.id) + '&after=' + beforeSeq, 'GET', null, (d) => {
+    this.req('/wait?chat=' + encodeURIComponent(this._chat.id) + '&after=' + beforeSeq + '&act=' + encodeURIComponent(act || ''), 'GET', null, (d) => {
       if (this._screen !== 'waiting') return;
       const events = d.events || [];
       const fresh = events.filter(ev => ev.seq > beforeSeq && ev.role === 'assistant');
@@ -442,8 +442,14 @@ export default {
         this.renderHistory(true);
         this.speak(String(fresh[fresh.length - 1].text || ''));
       } else {
-        this.sd({ status: '返信待ち…' });
-        this.waitReply(beforeSeq, n + 1);
+        const a = d.activity || act || '';
+        if (events.length) {
+          this._events = events;
+          this._lastSeq = events[events.length - 1].seq;
+          this.renderHistory(true);
+        }
+        this.sd({ status: a ? ('返信待ち… ' + a) : '返信待ち…' });
+        this.waitReply(beforeSeq, n + 1, a);
       }
     }, () => { this.pollReply(beforeSeq, 0); });
   },
