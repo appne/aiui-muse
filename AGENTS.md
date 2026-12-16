@@ -144,3 +144,6 @@ Builds:
   oldest. Tap -> channel select overlay (channels
   with history only), swipe, tap = voice to that
   channel, BACK cancels.
+- muse-b39/b40 (2026-12-16, DEVICE-VERIFIED):
+  initial bottom = estH-300, scroll max estH-60
+  (overshoot caused virtual scroll dead swipes).

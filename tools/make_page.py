@@ -12,7 +12,7 @@ setup = r'''
 // holds the Muse web session and speaks the private web protocol.
 // Screens: list -> history -> compose (voice) -> waiting.
 // Gestures: swipe up/down = move/scroll, tap (Enter) = open/voice/send,
-// BACK = back / reload-then-exit on the list screen. build muse-b38.
+// BACK = back / reload-then-exit on the list screen. build muse-b40.
 const BASE = 'http://100.124.235.107:18766';
 const TOKEN = 'gchat-4c1d9a72';
 const ROWS = 12;
@@ -22,8 +22,8 @@ const LINES = 600;
 
 export default {
   data: {
-    build: 'muse-b38',
-    head: 'Muse muse-b38',
+    build: 'muse-b40',
+    head: 'Muse muse-b40',
     status: '起動中…',
     hint: '',
     svTop: 0,
@@ -309,8 +309,8 @@ __DATA_SLOTS__
         patch['I' + i + 'c'] = 'thumb gone2';
       }
     }
-    this._svMax = Math.max(0, estH + 600);
-    if (scrollBottom) patch.svTop = this._svMax;
+    this._svMax = Math.max(0, estH - 60);
+    if (scrollBottom) patch.svTop = Math.max(0, estH - 300);
     this.sd(patch);
     if (this._screen === 'history') {
       this.sd({ status: this._events.length + '件表示', hint: 'スワイプでスクロール / タップで音声入力 / BACK一覧' });
