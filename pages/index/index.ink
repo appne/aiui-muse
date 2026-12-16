@@ -10,7 +10,7 @@
 // holds the Muse web session and speaks the private web protocol.
 // Screens: list -> history -> compose (voice) -> waiting.
 // Gestures: swipe up/down = move/scroll, tap (Enter) = open/voice/send,
-// BACK = back / reload-then-exit on the list screen. build muse-b42.
+// BACK = back / reload-then-exit on the list screen. build muse-b43.
 const BASE = 'http://100.124.235.107:18766';
 const TOKEN = 'gchat-4c1d9a72';
 const ROWS = 12;
@@ -20,8 +20,8 @@ const LINES = 600;
 
 export default {
   data: {
-    build: 'muse-b42',
-    head: 'Muse muse-b42',
+    build: 'muse-b43',
+    head: 'Muse muse-b43',
     status: '起動中…',
     hint: '',
     svTop: 0,
@@ -980,6 +980,7 @@ export default {
     try { rec.interimResults = true; } catch (e) { /* ignore */ }
     try { rec.continuous = false; } catch (e) { /* ignore */ }
     rec.onresult = (ev) => {
+      if (this._rec !== rec) return;
       try {
         let transcript = '';
         let isFinal = false;
@@ -1002,14 +1003,14 @@ export default {
       } catch (e) { /* ignore */ }
     };
     rec.onerror = (ev) => {
-      if (this._screen !== 'listening') return;
+      if (this._rec !== rec || this._screen !== 'listening') return;
       this._screen = 'history';
       const msg = (ev && (ev.error || ev.errMsg)) || 'unknown';
       this.hideOv();
       this.sd({ status: 'ASRエラー: ' + String(msg).slice(0, 30), hint: 'タップで音声入力 / BACK一覧' });
     };
     rec.onend = () => {
-      if (this._screen === 'listening') {
+      if (this._rec === rec && this._screen === 'listening') {
         this._screen = 'history';
         this.hideOv();
         this.sd({ status: '聞き取れませんでした', hint: 'タップで音声入力 / BACK一覧' });

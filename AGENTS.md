@@ -151,3 +151,7 @@ Builds:
   status pinned fixed top-right (was offscreen
   at scroll top); b42 fixes template braces.
   Launch confirmed; pin content test pending.
+- muse-b43 (2026-12-16): stale ASR session
+  handlers guarded by rec identity. User verdict:
+  daily-usable level; pinned status makes wait
+  understandable.
