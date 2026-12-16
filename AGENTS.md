@@ -136,3 +136,11 @@ Builds:
   scroll max must overshoot estimate (+600) or
   tail lines are unreachable. Digest readable
   to the end on glasses.
+- muse-b38 (2026-12-16, DEVICE-VERIFIED): summary
+  pseudo-chat at list top: past 12 h across all
+  chats grouped by channel (newest channel first,
+  old->new inside), green separator rows, opens
+  at top; server /summary 60 KB budget dropping
+  oldest. Tap -> channel select overlay (channels
+  with history only), swipe, tap = voice to that
+  channel, BACK cancels.

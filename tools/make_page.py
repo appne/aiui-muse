@@ -12,7 +12,7 @@ setup = r'''
 // holds the Muse web session and speaks the private web protocol.
 // Screens: list -> history -> compose (voice) -> waiting.
 // Gestures: swipe up/down = move/scroll, tap (Enter) = open/voice/send,
-// BACK = back / reload-then-exit on the list screen. build muse-b37.
+// BACK = back / reload-then-exit on the list screen. build muse-b38.
 const BASE = 'http://100.124.235.107:18766';
 const TOKEN = 'gchat-4c1d9a72';
 const ROWS = 12;
@@ -22,8 +22,8 @@ const LINES = 600;
 
 export default {
   data: {
-    build: 'muse-b37',
-    head: 'Muse muse-b37',
+    build: 'muse-b38',
+    head: 'Muse muse-b38',
     status: '起動中…',
     hint: '',
     svTop: 0,
@@ -95,7 +95,7 @@ __DATA_SLOTS__
     this._screen = 'list';
     this.sd({ head: 'Muse ' + this.data.build, status: 'チャット一覧を取得中…', hint: '', svTop: 0 });
     this.req('/chats', 'GET', null, (d) => {
-      this._chats = d.chats || [];
+      this._chats = [{ id: '__summary__', title: 'まとめ（12時間）' }].concat(d.chats || []);
       if (this._sel >= this._chats.length) this._sel = Math.max(0, this._chats.length - 1);
       this.renderList();
     }, (err) => {
@@ -145,8 +145,36 @@ __DATA_SLOTS__
     this._chat = chat;
     this._screen = 'history';
     this.sd({ head: chat.title, status: '履歴を取得中…', hint: '' });
+    if (chat.id === '__summary__') { this.loadSummary(); return; }
     this.loadHistory(true);
     this.startAutoRefresh();
+  },
+  loadSummary() {
+    this.req('/summary?hours=12', 'GET', null, (d) => {
+      if (!this._chat || this._chat.id !== '__summary__') return;
+      this._summaryGroups = d.groups || [];
+      const events = [];
+      for (const g of this._summaryGroups) {
+        events.push({ role: 'sep', text: '━━ ' + g.title + ' ━━', at: 0, seq: 0 });
+        for (const ev of g.events) events.push(ev);
+      }
+      this._events = events;
+      this._lastSeq = 0;
+      this.renderHistory(false);
+      this.sd({ svTop: 0, status: this._summaryGroups.length + 'チャンネル', hint: 'スワイプでスクロール / タップで送信先選択 / BACK一覧' });
+    }, (err) => {
+      this.sd({ status: 'まとめNG: ' + err, hint: 'BACKで一覧へ' });
+    });
+  },
+  showChannelSelect() {
+    this._screen = 'chselect';
+    this._chSel = 0;
+    this.renderChannelSelect();
+  },
+  renderChannelSelect() {
+    const names = (this._summaryGroups || []).map((g, i) =>
+      (i === this._chSel ? '> ' : '  ') + g.title).join('\n');
+    this.showOv('送信先チャンネル\n' + names, 'スワイプ選択 / タップで音声入力 / BACK取消');
   },
   // While viewing history, check every 15 s for new messages
   // (Muse sometimes speaks again after a gap). Scrolls to the
@@ -211,6 +239,11 @@ __DATA_SLOTS__
       const mine = ev.role === 'user';
       ev._top = estH;
       ev._anchor = 'L' + lines.length;
+      if (ev.role === 'sep') {
+        lines.push({ text: ev.text, cls: 'sep' });
+        estH += 36;
+        continue;
+      }
       lines.push({ text: this.fmtTime(ev.at) + ' ' + who, cls: mine ? 'meta mine' : 'meta' });
       estH += 16;
       const body = String(ev.text || '');
@@ -519,6 +552,12 @@ __DATA_SLOTS__
         this.loadHistory(true);
         return;
       }
+      if (this._screen === 'chselect') {
+        event.preventDefault();
+        this._screen = 'history';
+        this.hideOv();
+        return;
+      }
       if (this._screen === 'history') {
         event.preventDefault();
         this.loadChats();
@@ -530,7 +569,11 @@ __DATA_SLOTS__
     if (code === 'ArrowDown' || code === 'ArrowUp') {
       event.preventDefault();
       const dir = code === 'ArrowDown' ? 1 : -1;
-      if (this._screen === 'list' && this._chats.length) {
+      if (this._screen === 'chselect') {
+        const n = (this._summaryGroups || []).length;
+        this._chSel = Math.min(Math.max(0, n - 1), Math.max(0, this._chSel + dir));
+        this.renderChannelSelect();
+      } else if (this._screen === 'list' && this._chats.length) {
         this._sel = Math.min(Math.min(this._chats.length, ROWS - 2) + 1, Math.max(0, this._sel + dir));
         this.renderList();
       } else if (this._screen === 'history') {
@@ -570,8 +613,17 @@ __DATA_SLOTS__
         }
         const chat = this._chats[this._sel];
         if (chat) this.openChat(chat);
+      } else if (this._screen === 'chselect') {
+        const g = (this._summaryGroups || [])[this._chSel];
+        if (g) {
+          this._chat = { id: g.id, title: g.title };
+          this._screen = 'history';
+          this.sd({ head: g.title });
+          this.listen();
+        }
       } else if (this._screen === 'history') {
-        this.listen();
+        if (this._chat && this._chat.id === '__summary__') this.showChannelSelect();
+        else this.listen();
       } else if (this._screen === 'compose') {
         if (this._photoSel) this.takePhoto();
         else this.sendHeard();
@@ -667,6 +719,15 @@ ink = f'''<script def>
   width: 436px;
   margin-bottom: 8px;
 }}
+.sep {{
+  color: #000000;
+  background-color: #40FF5E;
+  font-size: 19px;
+  line-height: 26px;
+  font-weight: bold;
+  width: 436px;
+  margin-top: 10px;
+}}
 .h1 {{
   color: #B8FFC4;
   font-size: 22px;
@@ -721,6 +782,7 @@ ink = f'''<script def>
   padding: 12px;
 }}
 .ovT {{
+  white-space: pre-wrap;
   color: #40FF5E;
   font-size: 18px;
   line-height: 24px;
