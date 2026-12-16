@@ -147,3 +147,7 @@ Builds:
 - muse-b39/b40 (2026-12-16, DEVICE-VERIFIED):
   initial bottom = estH-300, scroll max estH-60
   (overshoot caused virtual scroll dead swipes).
+- muse-b41/b42 (2026-12-16): waiting activity
+  status pinned fixed top-right (was offscreen
+  at scroll top); b42 fixes template braces.
+  Launch confirmed; pin content test pending.

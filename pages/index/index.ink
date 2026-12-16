@@ -10,7 +10,7 @@
 // holds the Muse web session and speaks the private web protocol.
 // Screens: list -> history -> compose (voice) -> waiting.
 // Gestures: swipe up/down = move/scroll, tap (Enter) = open/voice/send,
-// BACK = back / reload-then-exit on the list screen. build muse-b40.
+// BACK = back / reload-then-exit on the list screen. build muse-b42.
 const BASE = 'http://100.124.235.107:18766';
 const TOKEN = 'gchat-4c1d9a72';
 const ROWS = 12;
@@ -20,13 +20,14 @@ const LINES = 600;
 
 export default {
   data: {
-    build: 'muse-b40',
-    head: 'Muse muse-b40',
+    build: 'muse-b42',
+    head: 'Muse muse-b42',
     status: '起動中…',
     hint: '',
     svTop: 0,
     svAnchor: '',
     ovCls: 'ov gone3',
+    pinText: '',
     ovT1: '',
     ovT2: '',
     R0: '', R0c: 'row gone',
@@ -926,6 +927,9 @@ export default {
     }
   },
   sd(patch) {
+    if (patch && typeof patch.status === 'string') {
+      patch.pinText = this._screen === 'waiting' ? patch.status : '';
+    }
     if (patch && typeof patch.svTop === 'number') this._svTop = patch.svTop;
     this.setData(patch);
   },
@@ -2461,6 +2465,7 @@ export default {
     <image class="{{ I599c }}" src="{{ I599 }}" />
     <text class="hint">{{ hint }}</text>
     </scroll-view>
+    <text class="pin">{{ pinText }}</text>
     <view class="{{ ovCls }}">
       <text class="ovT">{{ ovT1 }}</text>
       <text class="ovH">{{ ovT2 }}</text>
@@ -2569,6 +2574,15 @@ export default {
   line-height: 19px;
   width: 436px;
   margin-top: 6px;
+}
+.pin {
+  position: fixed;
+  top: 4px;
+  right: 6px;
+  color: #B8FFC4;
+  font-size: 14px;
+  line-height: 18px;
+  text-shadow: -1px 0 0 #000000, 1px 0 0 #000000, 0 -1px 0 #000000, 0 1px 0 #000000;
 }
 .ov {
   position: fixed;
